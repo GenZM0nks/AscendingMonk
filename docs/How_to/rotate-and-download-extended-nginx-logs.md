@@ -101,6 +101,7 @@ The inode is the first number on each line. An inode identifies a file within it
 Compare the output with the file information displayed before rotation, when the same command was used.
 
 Confirm that:
+
 - The timestamped archive has the original interaction log's inode.
 - The new interactions.jsonl has a different inode.
 - `searches.log` retains its original inode.
@@ -119,7 +120,6 @@ sudo wc -l "$LOG_DIR/interactions.jsonl" \
 Wait approximately 60 seconds and run the command again.
 
 The interaction log should grow when eligible interactions occur. The original search log only grows when qualifying search requests occur.
-
 
 **Confirm that it is safe to proceed**
 
@@ -188,7 +188,6 @@ cd "$HOME/ascendingmonk-logs/archives" &&
   mv "$ARCHIVE.gz.part" "$ARCHIVE.gz"
 ```
 
-
 ## 6. Remove verified VM archives
 
 **VM — original SSH session:** Only after successful local verification, confirm the raw hash still matches and the archive remains closed.
@@ -207,7 +206,7 @@ sudo ls -li "$LOG_DIR"
 df -h "$LOG_DIR"
 ```
 
-Never delete either active log or use wildcard deletion. 
+Never delete either active log or use wildcard deletion.
 
 Confirm both active logs remain.
 
@@ -221,12 +220,12 @@ Display the current sizes of both active log files in bytes:
 Compare the file sizes with those displayed immediately after rotation.
 
 Confirm that:
+
 - Both active log files still exist.
 - interactions.jsonl has increased in size.
 - searches.log has increased in size.
 - An increase in file size confirms that new data has been written to the respective log file.
 - If either file has not grown, wait for additional qualifying traffic and repeat the command.
-
 
 ## 7. Merge collected logs locally
 
@@ -252,4 +251,3 @@ Merge only verified, non-overlapping production archives. Retain the compressed 
 ## Validation and limitations
 
 Rotation, continued logging, gzip level 6 compression, SCP transfer, checksum verification and archive removal were successfully demonstrated on the production VM. Peak-load performance and long-term storage growth remain untested.
- 
