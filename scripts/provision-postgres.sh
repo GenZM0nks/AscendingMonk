@@ -15,6 +15,7 @@ fi
 
 # Load and export database configuration.
 set -a
+# shellcheck source=/dev/null
 source "$ENV_FILE"
 set +a
 

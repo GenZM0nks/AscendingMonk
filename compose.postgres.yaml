@@ -19,6 +19,19 @@ services:
       timeout: 5s
       retries: 10
       start_period: 10s
-
+  goose:
+    image: ghcr.io/pressly/goose:v3.30.2
+    profiles:
+      - migration
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      GOOSE_DRIVER: postgres
+      GOOSE_DBSTRING: "postgres://${MIGRATION_DB_USER:?Required}:${MIGRATION_DB_PASSWORD:?Required}@postgres:5432/${POSTGRES_DB:?Required}?sslmode=disable"
+      GOOSE_MIGRATION_DIR: /migrations
+      GOOSE_TABLE: migration.goose_db_version
+    volumes:
+      - ./migrations:/migrations:ro
 volumes:
   postgres_data:
