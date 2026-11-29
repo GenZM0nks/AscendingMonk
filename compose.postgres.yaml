@@ -33,5 +33,31 @@ services:
       GOOSE_TABLE: migration.goose_db_version
     volumes:
       - ./migrations:/migrations:ro
+  importer:
+    build:
+      context: .
+      dockerfile: cmd/sqlite-to-postgres/Dockerfile
+    image: ascendingmonk-importer:local
+    profiles:
+      - import
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SQLITE_PATH: /data/source.sqlite
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: ${POSTGRES_DB:?Required}
+      PGUSER: ${MIGRATION_DB_USER:?Required}
+      PGPASSWORD: ${MIGRATION_DB_PASSWORD:?Required}
+      PGSSLMODE: disable
+    volumes:
+      - type: bind
+        source: ${SQLITE_SOURCE_PATH:-./internal/dataimport/testdata/fixture.sqlite}
+        target: /data/source.sqlite
+        read_only: true
+        bind:
+          create_host_path: false
+
 volumes:
   postgres_data:
