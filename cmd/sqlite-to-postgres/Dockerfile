@@ -5,7 +5,9 @@ WORKDIR /src
 
 # go-sqlite3 requires a C compiler.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends gcc libc6-dev \
+    && apt-get install -y --no-install-recommends \
+        gcc=4:12.2.0-3 \
+        libc6-dev=2.36-9+deb12u14 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY go.mod go.sum ./
@@ -24,7 +26,8 @@ WORKDIR /app
 
 # TLS certificates and an unprivileged user.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates=20250419~deb12u2 \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system --gid 10001 ascendingmonk \
     && useradd --system --uid 10001 \
@@ -34,6 +37,6 @@ RUN apt-get update \
 
 COPY --from=builder /out/sqlite-to-postgres /app/sqlite-to-postgres
 
-USER ascendingmonk
+USER 10001:10001
 
 ENTRYPOINT ["/app/sqlite-to-postgres"]
