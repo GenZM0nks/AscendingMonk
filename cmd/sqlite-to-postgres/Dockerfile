@@ -14,6 +14,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY cmd/sqlite-to-postgres ./cmd/sqlite-to-postgres
+COPY internal/dataimport ./internal/dataimport
 
 ENV CGO_ENABLED=1
 RUN go build -o /out/sqlite-to-postgres ./cmd/sqlite-to-postgres

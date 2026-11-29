@@ -1,0 +1,31 @@
+services:
+  integration-tests:
+    image: golang:1.26-bookworm
+    working_dir: /src
+    profiles:
+      - integration
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: ascendingmonk_import_test
+      PGUSER: ${MIGRATION_DB_USER:?Required}
+      PGPASSWORD: ${MIGRATION_DB_PASSWORD:?Required}
+      PGSSLMODE: disable
+      CGO_ENABLED: "1"
+    volumes:
+      - type: bind
+        source: .
+        target: /src
+        read_only: true
+    command:
+      - go
+      - test
+      - -tags=integration
+      - -count=1
+      - -v
+      - ./test
+      - -run
+      - ^TestPostgresImport

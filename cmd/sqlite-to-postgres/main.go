@@ -7,6 +7,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/GenZM0nks/AscendingMonk/internal/dataimport"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	_ "github.com/mattn/go-sqlite3"
 )
@@ -59,7 +60,19 @@ func run() error {
 	defer postgresDB.Close()
 
 	log.Println("PostgreSQL connection established")
-	log.Println("Connection checks completed; no data imported")
+	log.Println("Starting data import")
+
+	result, err := dataimport.Import(ctx, sqliteDB, postgresDB)
+	if err != nil {
+		return err
+	}
+
+	log.Printf(
+		"Import completed: %d users, %d pages, next user ID %d",
+		result.Users,
+		result.Pages,
+		result.NextUserID,
+	)
 
 	return nil
 }
