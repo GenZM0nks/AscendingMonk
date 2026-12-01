@@ -93,8 +93,6 @@ sudo sqlite3 /var/backups/ascendingmonk/restore-test/restored.db \
 
 Check that the expected application tables exist and has rows
 
-
-
 ------------------------------------------------------------------------
 
 ## 4. Check available local backups
@@ -135,18 +133,13 @@ scheduled naming pattern.
 
 There are three systemd timers:
 
-  ------------------------------------------------------------------------------------
-  Timer                                Schedule                Purpose
-  ------------------------------------ ----------------------- -----------------------
-  `ascendingmonk-backup.timer`         Every 15 minutes        Creates verified local
-                                                               SQLite snapshots
+  `ascendingmonk-backup.timer`         Every 15 minutes Creates verified local SQLite snapshots
 
-  `ascendingmonk-azure-upload.timer`   Every hour at `:05` UTC Uploads newest local
-                                                               snapshot to `hourly/`
+  `ascendingmonk-azure-upload.timer` Every hour at `:05` UTC Uploads newest local snapshot to `hourly/`
 
-  `ascendingmonk-azure-daily.timer`    Daily at `00:10` UTC    Uploads newest local
-                                                               snapshot to `daily/`
-  ------------------------------------------------------------------------------------
+  `ascendingmonk-azure-daily.timer` Daily at `00:10` UTC Uploads newest local snapshot to `daily/`
+  
+------------------------------------------------------------------------
 
 Check enabled/active state:
 
@@ -210,7 +203,7 @@ sudo bash -n /usr/local/sbin/upload-ascendingmonk-azure.sh
 sudo bash -n /usr/local/sbin/upload-ascendingmonk-daily.sh
 ```
 
-No output means no Bash syntax errors were detected. 
+No output means no Bash syntax errors were detected.
 
 ## 7. Browse Azure hourly and daily backups
 
@@ -263,8 +256,8 @@ On **November 19, 2026**, this backup was successfully downloaded:
 
 Results:
 
--   Azure download completed successfully.
--   Downloaded size: **1,912,832 bytes** (\~1.9 MB).
--   `PRAGMA integrity_check;` returned **`ok`**.
--   Tables found: **`pages`, `session_tokens`, `users`**.
--   The tables had rows
+- Azure download completed successfully.
+- Downloaded size: **1,912,832 bytes** (\~1.9 MB).
+- `PRAGMA integrity_check;` returned **`ok`**.
+- Tables found: **`pages`, `session_tokens`, `users`**.
+- The tables had rows
