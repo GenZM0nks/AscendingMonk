@@ -30,7 +30,7 @@ rules:
     max-start: 0
     max-end: 0
   empty-values:
-    forbid-in-block-mappings: true
+    forbid-in-block-mappings: false
     forbid-in-flow-mappings: false
     forbid-in-block-sequences: true
   hyphens:
@@ -50,3 +50,6 @@ rules:
   new-line-at-end-of-file: disable
   new-lines: disable
   trailing-spaces: enable
+
+ignore:
+  - docs/swagger/

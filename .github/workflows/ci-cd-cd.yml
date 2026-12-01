@@ -95,7 +95,7 @@ jobs:
           tags: |
             type=raw,value=latest
             type=sha,format=long,prefix=sha-
-      
+
       - name: Generate Playwright image metadata
         id: meta_playwright
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
