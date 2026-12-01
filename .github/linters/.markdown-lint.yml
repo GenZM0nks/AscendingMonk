@@ -2,7 +2,7 @@ MD001: false # Ignoring each heading must increment only 1 step, as we do not co
 MD004: false # Unordered list style
 MD007:
   indent: 2 # Unordered list indentation
-MD012: 
+MD012:
   maximum: 3 # Set maximum to 3 consecutive lines, so our templates do not trigger linting error
 MD013: false # Ignoring line length
 MD022: false # Ignoring each heading needs space above and below
