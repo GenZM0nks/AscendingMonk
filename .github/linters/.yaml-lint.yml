@@ -52,4 +52,5 @@ rules:
   trailing-spaces: enable
 
 ignore:
-  - docs/swagger/
+  - "**/swagger.yaml"
+  - "**/swagger.json"
