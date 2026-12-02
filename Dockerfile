@@ -3,11 +3,6 @@ FROM golang:1.26-bookworm AS builder
 
 WORKDIR /src
 
-# go-sqlite3 requires a C compiler.
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends gcc libc6-dev \
-    && rm -rf /var/lib/apt/lists/*
-
 COPY go.mod go.sum ./
 RUN go mod download
 
@@ -23,6 +18,7 @@ FROM debian:bookworm-slim
 WORKDIR /app
 
 # Runtime libraries, TLS certificates, and an unprivileged user.
+# hadolint ignore=DL3008
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
