@@ -151,68 +151,6 @@ spec:
               textMode: auto
               wideLayout: true
           version: 13.4.0-44730370174
-    panel-3:
-      kind: Panel
-      spec:
-        data:
-          kind: QueryGroup
-          spec:
-            queries:
-              - kind: PanelQuery
-                spec:
-                  hidden: false
-                  query:
-                    datasource:
-                      name: grafanacloud-logs
-                    group: loki
-                    kind: DataQuery
-                    spec:
-                      direction: backward
-                      editorMode: code
-                      expr: max_over_time({filename="/var/log/nginx/interactions.jsonl"} | json | __error__="" | ip!="" | unwrap timestamp_unix | __error__="" [$__range]) by (ip) - min_over_time({filename="/var/log/nginx/interactions.jsonl"} | json | __error__="" | ip!="" | unwrap timestamp_unix | __error__="" [$__range]) by (ip)
-                      queryType: instant
-                    version: v0
-                  refId: A
-            queryOptions: {}
-            transformations:
-              - group: merge
-                kind: Transformation
-                spec:
-                  options: {}
-        description: ''
-        id: 3
-        links: []
-        title: Median interaction time per IP
-        vizConfig:
-          group: stat
-          kind: VizConfig
-          spec:
-            fieldConfig:
-              defaults:
-                thresholds:
-                  mode: absolute
-                  steps:
-                    - color: green
-                      value: 0
-                    - color: red
-                      value: 80
-                unit: s
-              overrides: []
-            options:
-              colorMode: none
-              graphMode: none
-              justifyMode: auto
-              orientation: auto
-              percentChangeColorMode: standard
-              reduceOptions:
-                calcs:
-                  - median
-                fields: /^Value/
-                values: false
-              showPercentChange: false
-              textMode: auto
-              wideLayout: true
-          version: 13.4.0-44730370174
     panel-4:
       kind: Panel
       spec:
@@ -411,7 +349,7 @@ spec:
                     group: loki
                     kind: DataQuery
                     spec:
-                      expr: sum by (query, answered) (count_over_time({filename="/var/log/nginx/interactions.jsonl"} | json | __error__="" | query!="" | label_format answered=`{{ if or (contains "{\"data\":[]}" .response_body) (contains "<divid=\"results\"></div>" (regexReplaceAll "\\s+" .response_body "")) }}no{{ else }}yes{{ end }}` [$__range]))
+                      expr: sum by (query, answered) (count_over_time({filename="/var/log/nginx/interactions.jsonl"} | json | __error__="" | uri=~`/(search|api/search)?([?].*)?` | query!="" | label_format answered=`{{ if or (contains "{\"data\":[]}" .response_body) (contains "<divid=\"results\"></div>" (regexReplaceAll "\\s+" .response_body "")) }}no{{ else }}yes{{ end }}` [$__range]))
                       format: table
                       queryType: instant
                     version: v0
@@ -490,22 +428,6 @@ spec:
                     spec:
                       direction: backward
                       editorMode: code
-                      expr: max_over_time({filename="/var/log/nginx/interactions.jsonl"} | json | __error__="" | ip!="" | unwrap timestamp_unix | __error__="" [$__range]) by (ip) - min_over_time({filename="/var/log/nginx/interactions.jsonl"} | json | __error__="" | ip!="" | unwrap timestamp_unix | __error__="" [$__range]) by (ip)
-                      format: table
-                      queryType: instant
-                    version: v0
-                  refId: A
-              - kind: PanelQuery
-                spec:
-                  hidden: false
-                  query:
-                    datasource:
-                      name: grafanacloud-logs
-                    group: loki
-                    kind: DataQuery
-                    spec:
-                      direction: backward
-                      editorMode: code
                       expr: sum by (ip, uri) (count_over_time({filename="/var/log/nginx/interactions.jsonl"} | json | __error__="" | ip!="" [$__range]))
                       format: table
                       queryType: instant
@@ -528,7 +450,6 @@ spec:
                       Time 1: true
                       Time 2: true
                     renameByName:
-                      'Value #A': Session length
                       'Value #B': Requests
                       ip: IP
                       uri: Endpoint
@@ -538,11 +459,11 @@ spec:
                   options:
                     sort:
                       - desc: true
-                        field: Session length
-        description: Latest time IP is seen minus earliest in the time window configured at the top
+                        field: Requests
+        description: ''
         id: 7
         links: []
-        title: Proxy interaction time and endpoints per IP
+        title: Frequent guests and their destinations
         vizConfig:
           group: table
           kind: VizConfig
@@ -563,13 +484,7 @@ spec:
                       value: 0
                     - color: red
                       value: 80
-              overrides:
-                - matcher:
-                    id: byName
-                    options: Session length
-                  properties:
-                    - id: unit
-                      value: s
+              overrides: []
             options:
               cellHeight: sm
               showHeader: true
@@ -598,11 +513,6 @@ spec:
                       element:
                         kind: ElementReference
                         name: panel-2
-                  - kind: AutoGridLayoutItem
-                    spec:
-                      element:
-                        kind: ElementReference
-                        name: panel-3
                 maxColumnCount: 3
                 rowHeightMode: short
             title: Overview
