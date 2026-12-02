@@ -23,5 +23,5 @@
   "attr-unsafe-chars": true,
   "head-script-disabled": true,
   "meta-charset-require": true,
-  "html-lang-require:": true
+  "html-lang-require": true
 }
