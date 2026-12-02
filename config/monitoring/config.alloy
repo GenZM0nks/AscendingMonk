@@ -10,17 +10,6 @@ remotecfg {
 	}
 }
 
-prometheus.remote_write "metrics_service" {
-	endpoint {
-		url = "https://prometheus-prod-39-prod-eu-north-0.grafana.net/api/prom/push"
-
-		basic_auth {
-			username = "3811679"
-			password = sys.env("GCLOUD_RW_API_KEY")
-		}
-	}
-}
-
 local.file_match "interaction_log" {
 	path_targets = [
 		{
@@ -43,18 +32,6 @@ loki.write "cloud" {
 		basic_auth {
 			username = "1901506"
 			password = sys.env("GCLOUD_LOKI_W_KEY")
-		}
-	}
-}
-
-prometheus.remote_write "metrics_hosted_prometheus" {
-	endpoint {
-		name = "hosted-prometheus"
-		url  = "https://prometheus-prod-39-prod-eu-north-0.grafana.net/api/prom/push"
-
-		basic_auth {
-			username = "3811679"
-			password = sys.env("GCLOUD_RW_API_KEY")
 		}
 	}
 }
