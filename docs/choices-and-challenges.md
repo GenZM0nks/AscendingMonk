@@ -1637,7 +1637,7 @@ Alloy runs under its own alloy user. Because our log files have strict permissio
 ### Reason for choice
 We needed a solution that would ideally be free for a small project, support access for the team, allow others to view the monitoring board, and let us collect logs from the production server without great load on our limited VM.
 
-Grafana Cloud’s free tier met these requirements. At the time we evaluated it, the tier included 50 GB of log storage and supported three users, while we needed only one. Our main search log, which includes response bodies, increased by about 60 MB per 36 hours. At that rate, the free storage was definitely sufficient to last through the exam, provided search volume and response sizes remained roughly stable. We estimated that it could last about 555 days before log rotation would be needed. Storage needs may increase as the project grows, so we also considered alternatives that would let us upgrade or self-host later.
+Grafana Cloud’s free tier met these requirements. At the time we evaluated it, the tier included 50 GB of log storage and supported three users, while we needed only one. Log lines are retained in the cloud for 14 days. Our main search log, which includes response bodies, increased by about 60 MB per 36 hours. At that rate, the free storage was definitely sufficient to last through the exam, provided search volume and response sizes remained roughly stable. Storage needs may increase as the project grows, so we also considered alternatives that would let us upgrade or self-host later.
 
 Alloy was a good fit for our production VM because it is relatively lightweight. It handles log tailing and position tracking for us, integrates with Grafana Cloud’s Loki service, and works with our log rotation procedure because the active log keeps the same name. Adding more log sources later should require only an update to the Alloy configuration.
 
@@ -1763,3 +1763,12 @@ Finally, for some reason, tests run A LOT slower on the VM than on our machines 
 - Make implicit system knowledge explicit. The work exposed that important deployment behavior was concentrated in abstractions that were not obvious to the author of this change. Documentation, clearer interfaces, or tests around the orchestration could reduce that information gap. I know the How-Tos are in process, but a diagram like that of the choices entry for `deploy.sh` would be worth a lot when making a change like this one.
 - Choose test tooling for the check you need today, as well as future growth. Playwright makes it easier to expand end-to-end coverage, but it may be costly for a check that could be covered more cheaply.
 - Account for recovery paths when adding deployment dependencies. The recovery flag and ability to roll back to a version without the Playwright container were part of making the deployment change safe. This is important if we need other smoke tests.
+
+## 01/12/2026
+### What happened?
+Some log entries contain response bodies that are too large for Grafana Cloud to ingest, so those entries are dropped from monitoring. A search for “fortran” is one example. A fix is underway.
+
+### What did we learn?
+We learned that log-line size can affect whether data reaches the monitoring system, even when overall storage capacity is sufficient. We should test representative queries and response sizes, not just estimate total log volume.
+
+If storage becomes a problem later, one possible alternative is to log the number of response bytes rather than the full response body. The other, which fits our interaction dashboard better, is to send only a summary of the response to Grafana Cloud. These would preserve information about whether a response was empty while reducing the amount of data sent and stored.
