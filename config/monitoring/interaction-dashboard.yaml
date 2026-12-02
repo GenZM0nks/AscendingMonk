@@ -440,7 +440,7 @@ spec:
                 spec:
                   options:
                     byField: ip
-                    mode: outer
+                    mode: outerTabular
               - group: organize
                 kind: Transformation
                 spec:
