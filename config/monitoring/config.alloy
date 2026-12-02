@@ -22,7 +22,23 @@ local.file_match "interaction_log" {
 
 loki.source.file "interaction_log" {
 	targets    = local.file_match.interaction_log.targets
-	forward_to = [loki.write.cloud.receiver]
+	forward_to = [loki.process.interaction_log.receiver]
+}
+
+loki.process "interaction_log" {
+  forward_to = [loki.write.cloud.receiver]
+
+  stage.json {
+    expressions = {
+      timestamp = "",
+    }
+  }
+
+  stage.timestamp {
+    source            = "timestamp"
+    format            = "RFC3339"
+    action_on_failure = "skip"
+  }
 }
 
 loki.write "cloud" {
