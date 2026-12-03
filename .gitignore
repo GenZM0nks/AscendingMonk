@@ -49,8 +49,8 @@ ascendingmonk-test-image.tar
 
 # Playwright
 node_modules/
-/test-results/
-/playwright-report/
+test-results/
+playwright-report/
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/

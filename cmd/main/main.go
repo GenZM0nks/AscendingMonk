@@ -26,13 +26,16 @@ import (
 func main() {
 	router := http.NewServeMux()
 
-	err := database.Connect(os.Getenv("DB_PATH"))
-
+	err := database.Connect()
 	if err != nil {
 		log.Fatalf("Failed to connect to database: %v", err)
 	}
 
-	defer database.Close()
+	defer func() {
+		if closeErr := database.Close(); closeErr != nil {
+			log.Print("Failed to close database connection")
+		}
+	}()
 
 	addr := ":" + os.Getenv("PORT")
 

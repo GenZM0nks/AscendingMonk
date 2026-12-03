@@ -35,6 +35,18 @@ if [[ "$POSTGRES_USER" == "$MIGRATION_DB_USER" ||
     exit 1
 fi
 
+# Validate values used in the Goose connection URI.
+if [[ ! "$MIGRATION_DB_PASSWORD" =~ ^[a-zA-Z0-9]+$ ]]; then
+    echo "Error: Migration database password must be alphanumeric." >&2
+    exit 1
+fi
+
+if [[ ! "$MIGRATION_DB_USER" =~ ^[a-zA-Z0-9_]+$ ||
+      ! "$POSTGRES_DB" =~ ^[a-zA-Z0-9_]+$ ]]; then
+    echo "Error: Migration role and database names must contain only letters, digits and underscores." >&2
+    exit 1
+fi
+
 echo "Provisioning PostgreSQL database roles..."
 
 docker compose \

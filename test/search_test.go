@@ -46,24 +46,19 @@ func TestSearchPage(test *testing.T) {
 
 // TestAPISearch checks that the API handler returns JSON with expected fields - the happy path.
 func TestAPISearch(test *testing.T) {
-	test.Chdir("..")
-	database.SetDatabase(SetupTestDatabase(test)) // SetupTestDatabase already opens the DB, so no Connect()
 
-	_, err := database.Execute("INSERT INTO pages (title, url, language, content) VALUES (?, ?, ?, ?)",
+	SetupTestDatabase(test)
+	_, err := database.Execute(
+		"INSERT INTO pages (title, url, language, content) VALUES ($1, $2, $3, $4)",
 		"Fortran",
 		"https://en.wikipedia.org/wiki/Fortran",
 		"en",
-		"Fortran is a general-purpose, compiled imperative programming language.")
+		"Fortran is a general-purpose, compiled imperative programming language.",
+	)
 
 	if err != nil {
-		test.Fatalf("Failed to insert the Fortran entry into the database\nFrom SQLite: %s.", err.Error())
+		test.Fatalf("Failed to insert the Fortran entry into the database\nFrom PostgreSQL: %s.", err.Error())
 	}
-
-	test.Cleanup(func() {
-		test.Chdir("./test")
-		database.Execute("DROP TABLE pages")
-		database.Close()
-	})
 
 	data := make([]handlers.SearchResult, 0)
 	data = append(data, handlers.SearchResult{

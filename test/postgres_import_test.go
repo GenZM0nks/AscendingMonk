@@ -1,97 +1,22 @@
-//go:build integration
-
 package test
 
 import (
 	"context"
 	"database/sql"
-	"net"
-	"net/url"
+	"errors"
 	"os"
 	"reflect"
 	"testing"
-	"time"
 
 	"github.com/GenZM0nks/AscendingMonk/internal/dataimport"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	_ "github.com/mattn/go-sqlite3"
 )
 
-const importTestDatabase = "ascendingmonk_import_test"
-
 func openImportTarget(t *testing.T) *sql.DB {
 	t.Helper()
 
-	if os.Getenv("PGDATABASE") != importTestDatabase ||
-		os.Getenv("PGHOST") != "postgres" {
-		t.Fatal("integration tests require the dedicated test database")
-	}
-
-	dsn := url.URL{
-		Scheme: "postgres",
-		User: url.UserPassword(
-			os.Getenv("PGUSER"),
-			os.Getenv("PGPASSWORD"),
-		),
-		Host: net.JoinHostPort(
-			os.Getenv("PGHOST"),
-			os.Getenv("PGPORT"),
-		),
-		Path: "/" + importTestDatabase,
-	}
-
-	query := dsn.Query()
-	query.Set("sslmode", os.Getenv("PGSSLMODE"))
-	dsn.RawQuery = query.Encode()
-
-	db, err := sql.Open("pgx", dsn.String())
-	if err != nil {
-		t.Fatal("failed to open integration database")
-	}
-
-	t.Cleanup(func() {
-		_ = db.Close()
-	})
-
-	ctx, cancel := context.WithTimeout(
-		context.Background(),
-		10*time.Second,
-	)
-	defer cancel()
-
-	var database string
-	err = db.QueryRowContext(
-		ctx,
-		"SELECT current_database()",
-	).Scan(&database)
-
-	if err != nil || database != importTestDatabase {
-		t.Fatal("could not verify integration database identity")
-	}
-
-	resetImportTarget(t, db)
-
-	t.Cleanup(func() {
-		resetImportTarget(t, db)
-	})
-
-	return db
-}
-
-func resetImportTarget(t *testing.T, db *sql.DB) {
-	t.Helper()
-
-	_, err := db.Exec(`
-		TRUNCATE TABLE
-			public.session_tokens,
-			public.pages,
-			public.users
-		RESTART IDENTITY
-	`)
-
-	if err != nil {
-		t.Fatal("failed to reset integration database")
-	}
+	return openTestDatabase(t, importTestDatabase)
 }
 
 func openImportSource(t *testing.T) *sql.DB {
@@ -105,7 +30,9 @@ func openImportSource(t *testing.T) *sql.DB {
 	db.SetMaxOpenConns(1)
 
 	t.Cleanup(func() {
-		_ = db.Close()
+		if closeErr := db.Close(); closeErr != nil {
+			t.Error("failed to close SQLite test database")
+		}
 	})
 
 	fixture, err := os.ReadFile(
@@ -167,8 +94,11 @@ func assertImportedUsers(
 	if err != nil {
 		t.Fatal("failed to read imported users")
 	}
-	defer rows.Close()
-
+	defer func() {
+		if err := rows.Close(); err != nil {
+			t.Error("failed to close imported user rows")
+		}
+	}()
 	var actual []dataimport.User
 
 	for rows.Next() {
@@ -297,8 +227,8 @@ func TestPostgresImportRejectsRepeatedImport(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := dataimport.Import(ctx, source, target); err != nil {
-		t.Fatal(err)
+	if _, importErr := dataimport.Import(ctx, source, target); importErr != nil {
+		t.Fatal(importErr)
 	}
 
 	_, err = dataimport.Import(ctx, source, target)
@@ -330,11 +260,11 @@ func TestPostgresImportRollsBackFailedInsertion(t *testing.T) {
 
 	ctx := context.Background()
 
-	if _, err := dataimport.ReadSource(ctx, source); err != nil {
+	if _, readErr := dataimport.ReadSource(ctx, source); readErr != nil {
 		t.Fatal("source should pass source-side validation")
 	}
 
-	if _, err := dataimport.Import(ctx, source, target); err == nil {
+	if _, importErr := dataimport.Import(ctx, source, target); importErr == nil {
 		t.Fatal("expected PostgreSQL insertion to fail")
 	}
 
@@ -365,8 +295,12 @@ func TestPostgresImportIdentityRestartRollback(t *testing.T) {
 	if err != nil {
 		t.Fatal("failed to begin transaction")
 	}
-	defer tx.Rollback()
-
+	defer func() {
+		if rollbackErr := tx.Rollback(); rollbackErr != nil &&
+			!errors.Is(rollbackErr, sql.ErrTxDone) {
+			t.Error("failed to roll back test transaction")
+		}
+	}()
 	_, err = tx.ExecContext(ctx, `
 		ALTER SEQUENCE public.users_id_seq
 		RESTART WITH 11
@@ -391,7 +325,7 @@ func TestPostgresImportIdentityRestartRollback(t *testing.T) {
 		t.Fatal("unexpected sequence state before rollback")
 	}
 
-	if err := tx.Rollback(); err != nil {
+	if rollbackErr := tx.Rollback(); rollbackErr != nil {
 		t.Fatal("failed to roll back transaction")
 	}
 
