@@ -20,7 +20,9 @@ func openFixture(t *testing.T) *sql.DB {
 	db.SetMaxOpenConns(1)
 
 	t.Cleanup(func() {
-		_ = db.Close()
+		if closeErr := db.Close(); closeErr != nil {
+			t.Error("failed to close SQLite fixture")
+		}
 	})
 
 	fixture, err := os.ReadFile("testdata/fixture.sql")
@@ -132,8 +134,12 @@ func TestReadSourceRejectsMissingSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
 
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Error("failed to close test database")
+		}
+	}()
 	if _, err := ReadSource(context.Background(), db); err == nil {
 		t.Fatal("expected missing schema to be rejected")
 	}
@@ -144,8 +150,11 @@ func TestReadSourceRejectsNullUserTimestamp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
-
+	defer func() {
+		if closeErr := db.Close(); closeErr != nil {
+			t.Error("failed to close test database")
+		}
+	}()
 	_, err = db.Exec(`
 		CREATE TABLE users (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -3,6 +3,7 @@ package dataimport
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"math"
 )
@@ -11,7 +12,7 @@ func writeTarget(
 	ctx context.Context,
 	db *sql.DB,
 	data SourceData,
-) error {
+) (returnErr error) {
 	if data.UserHighWater < 0 ||
 		data.UserHighWater == math.MaxInt64 {
 		return fmt.Errorf("invalid user identity high-water mark")
@@ -23,7 +24,16 @@ func writeTarget(
 	if err != nil {
 		return fmt.Errorf("failed to begin PostgreSQL transaction")
 	}
-	defer tx.Rollback()
+
+	defer func() {
+		if err := tx.Rollback(); err != nil &&
+			!errors.Is(err, sql.ErrTxDone) {
+			returnErr = errors.Join(
+				returnErr,
+				fmt.Errorf("failed to roll back PostgreSQL transaction"),
+			)
+		}
+	}()
 
 	if err := lockTarget(ctx, tx); err != nil {
 		return err
@@ -103,7 +113,7 @@ func insertUsers(
 	ctx context.Context,
 	tx *sql.Tx,
 	users []User,
-) error {
+) (returnErr error) {
 	stmt, err := tx.PrepareContext(ctx, `
 		INSERT INTO public.users (
 			id, username, email, password, created_at
@@ -113,7 +123,15 @@ func insertUsers(
 	if err != nil {
 		return fmt.Errorf("failed to prepare user insertion")
 	}
-	defer stmt.Close()
+
+	defer func() {
+		if err := stmt.Close(); err != nil {
+			returnErr = errors.Join(
+				returnErr,
+				fmt.Errorf("failed to close user insertion statement"),
+			)
+		}
+	}()
 
 	for _, user := range users {
 		_, err := stmt.ExecContext(
@@ -139,7 +157,7 @@ func insertPages(
 	ctx context.Context,
 	tx *sql.Tx,
 	pages []Page,
-) error {
+) (returnErr error) {
 	stmt, err := tx.PrepareContext(ctx, `
 		INSERT INTO public.pages (
 			title, url, language, last_updated, content
@@ -149,7 +167,15 @@ func insertPages(
 	if err != nil {
 		return fmt.Errorf("failed to prepare page insertion")
 	}
-	defer stmt.Close()
+
+	defer func() {
+		if err := stmt.Close(); err != nil {
+			returnErr = errors.Join(
+				returnErr,
+				fmt.Errorf("failed to close page insertion statement"),
+			)
+		}
+	}()
 
 	for i, page := range pages {
 		_, err := stmt.ExecContext(

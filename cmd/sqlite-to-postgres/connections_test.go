@@ -19,7 +19,12 @@ func createTestSQLite(t *testing.T) string {
 	if err != nil {
 		t.Fatalf("failed to open test database: %v", err)
 	}
-	defer db.Close()
+
+	defer func() {
+		if closeErr := db.Close(); closeErr != nil {
+			t.Error("failed to close test database")
+		}
+	}()
 
 	_, err = db.Exec(`
 		CREATE TABLE test_data (
@@ -44,7 +49,12 @@ func TestOpenSQLite(t *testing.T) {
 	if err != nil {
 		t.Fatalf("openSQLite() failed: %v", err)
 	}
-	defer db.Close()
+
+	defer func() {
+		if closeErr := db.Close(); closeErr != nil {
+			t.Error("failed to close test database")
+		}
+	}()
 
 	var value string
 
@@ -69,8 +79,13 @@ func TestOpenSQLiteRejectsWrites(t *testing.T) {
 	if err != nil {
 		t.Fatalf("openSQLite() failed: %v", err)
 	}
-	defer db.Close()
 
+	defer func() {
+		if closeErr := db.Close(); closeErr != nil {
+			t.Error("failed to close test database")
+		}
+
+	}()
 	_, err = db.Exec(`
 		INSERT INTO test_data (id, value)
 		VALUES (2, 'unexpected write')
@@ -97,7 +112,9 @@ func TestOpenSQLiteMissingFile(t *testing.T) {
 
 	db, err := openSQLite(context.Background(), path)
 	if db != nil {
-		_ = db.Close()
+		if closeErr := db.Close(); closeErr != nil {
+			t.Error("failed to close test database")
+		}
 	}
 
 	if err == nil {
@@ -116,7 +133,9 @@ func TestOpenSQLiteMissingFile(t *testing.T) {
 func TestOpenSQLiteEmptyPath(t *testing.T) {
 	db, err := openSQLite(context.Background(), "")
 	if err == nil {
-		_ = db.Close()
+		if err := db.Close(); err != nil {
+			t.Error("failed to close test database")
+		}
 		t.Fatal("expected empty path to cause an error")
 	}
 }
@@ -205,7 +224,9 @@ func TestOpenPostgresInvalidConfig(t *testing.T) {
 
 	db, err := openPostgres(context.Background(), cfg)
 	if err == nil {
-		_ = db.Close()
+		if closeErr := db.Close(); closeErr != nil {
+			t.Error("failed to close test database")
+		}
 		t.Fatal("expected invalid configuration to be rejected")
 	}
 
@@ -223,7 +244,9 @@ func TestOpenSQLiteRejectsDirectory(t *testing.T) {
 
 	db, err := openSQLite(context.Background(), path)
 	if db != nil {
-		_ = db.Close()
+		if closeErr := db.Close(); closeErr != nil {
+			t.Error("failed to close test database")
+		}
 	}
 
 	if err == nil {

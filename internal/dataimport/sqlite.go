@@ -4,6 +4,7 @@ package dataimport
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -34,12 +35,23 @@ type SourceData struct {
 }
 
 // ReadSource reads and validates data in a single SQLite transaction.
-func ReadSource(ctx context.Context, db *sql.DB) (SourceData, error) {
+func ReadSource(ctx context.Context, db *sql.DB) (data SourceData, returnErr error) {
 	tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return SourceData{}, fmt.Errorf("failed to begin SQLite transaction")
 	}
-	defer tx.Rollback()
+
+	defer func() {
+		if rollbackErr := tx.Rollback(); rollbackErr != nil &&
+			!errors.Is(rollbackErr, sql.ErrTxDone) {
+			data = SourceData{}
+			returnErr = errors.Join(
+				returnErr,
+				fmt.Errorf("failed to roll back SQLite transaction"),
+			)
+		}
+
+	}()
 
 	users, err := readUsers(ctx, tx)
 	if err != nil {
@@ -67,7 +79,7 @@ func ReadSource(ctx context.Context, db *sql.DB) (SourceData, error) {
 	}, nil
 }
 
-func readUsers(ctx context.Context, tx *sql.Tx) ([]User, error) {
+func readUsers(ctx context.Context, tx *sql.Tx) (result []User, returnErr error) {
 	rows, err := tx.QueryContext(ctx, `
 		SELECT id, username, email, password,
 		       CAST(created_at AS TEXT)
@@ -77,7 +89,16 @@ func readUsers(ctx context.Context, tx *sql.Tx) ([]User, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to query SQLite users")
 	}
-	defer rows.Close()
+
+	defer func() {
+		if closeErr := rows.Close(); closeErr != nil {
+			result = nil
+			returnErr = errors.Join(
+				returnErr,
+				fmt.Errorf("failed to close SQLite user rows"),
+			)
+		}
+	}()
 
 	var users []User
 
@@ -85,13 +106,13 @@ func readUsers(ctx context.Context, tx *sql.Tx) ([]User, error) {
 		var user User
 		var createdAt sql.NullString
 
-		if err := rows.Scan(
+		if scanErr := rows.Scan(
 			&user.ID,
 			&user.Username,
 			&user.Email,
 			&user.Password,
 			&createdAt,
-		); err != nil {
+		); scanErr != nil {
 			return nil, fmt.Errorf("failed to read SQLite user")
 		}
 
@@ -119,7 +140,7 @@ func readUsers(ctx context.Context, tx *sql.Tx) ([]User, error) {
 	return users, nil
 }
 
-func readPages(ctx context.Context, tx *sql.Tx) ([]Page, error) {
+func readPages(ctx context.Context, tx *sql.Tx) (result []Page, returnErr error) {
 	rows, err := tx.QueryContext(ctx, `
 		SELECT title, url, language,
 		       CAST(last_updated AS TEXT), content
@@ -129,7 +150,16 @@ func readPages(ctx context.Context, tx *sql.Tx) ([]Page, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to query SQLite pages")
 	}
-	defer rows.Close()
+
+	defer func() {
+		if err := rows.Close(); err != nil {
+			result = nil
+			returnErr = errors.Join(
+				returnErr,
+				fmt.Errorf("failed to close SQLite page rows"),
+			)
+		}
+	}()
 
 	var pages []Page
 

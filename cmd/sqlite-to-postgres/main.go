@@ -43,7 +43,12 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	defer sqliteDB.Close()
+
+	defer func() {
+		if closeErr := sqliteDB.Close(); closeErr != nil {
+			log.Println("Warning: failed to close SQLite connection")
+		}
+	}()
 
 	log.Println("SQLite connection established (read-only)")
 
@@ -57,7 +62,12 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	defer postgresDB.Close()
+
+	defer func() {
+		if closeErr := postgresDB.Close(); closeErr != nil {
+			log.Println("Warning: failed to close PostgreSQL connection")
+		}
+	}()
 
 	log.Println("PostgreSQL connection established")
 	log.Println("Starting data import")
