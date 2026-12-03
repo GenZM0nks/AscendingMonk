@@ -7,6 +7,7 @@ COPY playwright.config.ts ./
 
 RUN npm ci
 
+# hadolint ignore=DL3022
 COPY --from=tests / /playwright/test/e2e/
 
 CMD ["npx", "playwright", "test"]
