@@ -16,6 +16,7 @@ import (
 // @Summary Show change_password.html
 // @Description Render the password changing template to show in the browser.
 // @Produce html
+// @Param username path string true "Username"
 // @Success 200
 // @Failure 500 {string} string "error"
 // @Failure 400 {string} string "error"
@@ -48,6 +49,7 @@ func PasswordChange(responseWriter http.ResponseWriter, requestPointer *http.Req
 // PasswordChangePost handles posted new password
 // @Summary Call PasswordChangeHandler
 // @Description Redirect after successfully updating a password
+// @Param username path string true "Username"
 // @Produce html
 // @Success 303
 // @Failure 400 {string} string "error"

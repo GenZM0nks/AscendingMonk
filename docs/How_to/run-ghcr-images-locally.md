@@ -9,7 +9,8 @@
 ## 1. Authenticate with GHCR
 
 Create a PAT if you don't have a string key for an existing one
-- Create a Personal Access Token (classic) with `read:packages` at https://github.com/settings/tokens
+
+- Create a Personal Access Token (classic) with `read:packages` at [https://github.com/settings/tokens](https://github.com/settings/tokens)
 
 Run this command (edit it to have your own GitHub username, and enter the PAT string when asked):
 
@@ -48,7 +49,7 @@ docker compose -p monk-ghcr -f compose.ghcr.yaml pull
 docker compose -p monk-ghcr -f compose.ghcr.yaml up -d --no-build
 ```
 
-Open http://localhost:18081
+Open [localhost:18081](http://localhost:18081)
 (made like that to not mess up your work if you have something going on at port 8080)
 
 ## 5. View logs

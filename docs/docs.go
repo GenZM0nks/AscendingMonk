@@ -349,6 +349,15 @@ const docTemplate = `{
                     "Pages"
                 ],
                 "summary": "Show change_password.html",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Username",
+                        "name": "username",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK"
@@ -376,6 +385,15 @@ const docTemplate = `{
                     "Pages"
                 ],
                 "summary": "Call PasswordChangeHandler",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Username",
+                        "name": "username",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
                 "responses": {
                     "303": {
                         "description": "See Other"

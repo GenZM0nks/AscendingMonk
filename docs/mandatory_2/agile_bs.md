@@ -1,13 +1,10 @@
 # Agile BS - Vores dokument til inkludering i Mandatory II
 
-
-
 ## Are teams delivering working software to real users every iteration (incl. the first) and gathering feedback?
 
 ### Janus
 Yes  
 This was not a hard yes, since it is hard to get real feedback from users, unless we take the position that Anders represents users that have actually used the app.
-
 
 ### Frederik
 No - unless the simulation is considered real users and weather report is us gathering feedback
@@ -50,10 +47,9 @@ Yes - We use GitHub projects to register issues which are then prioritized and w
 
 ## Is the full ecosystem of your project agile? (Agile programming teams followed by linear, bureaucratic deployment is a failure.)
 
-
 ### Janus
 No  
-It might be Agile in the way that we continuously receives surprises about new assignments and features. But our ability to adjust our approach as a team is still not very agile. 
+It might be Agile in the way that we continuously receives surprises about new assignments and features. But our ability to adjust our approach as a team is still not very agile.
 
 ### Frederik
 Yes - (manual deploy?)
@@ -92,11 +88,11 @@ Yes
 Yes
 
 ### Max
-Yes. We discuss and reevaluate processes, particularly when pain points are touched. 
+Yes. We discuss and reevaluate processes, particularly when pain points are touched.
 
-# Plan to get closer to all yesses in the future
+## Plan to get closer to all yesses in the future
 
-When it comes to getting feedback from real users, it is would be impossible to get feedback from the simulation other than whether the endpoints work. But we could show our work to unrelated people. When we have merged the enforcement of changing passwords for users with exposed credentials, we will ask our fellow students from devops to test our application, and comment their feedback. 
+When it comes to getting feedback from real users, it is would be impossible to get feedback from the simulation other than whether the endpoints work. But we could show our work to unrelated people. When we have merged the enforcement of changing passwords for users with exposed credentials, we will ask our fellow students from devops to test our application, and comment their feedback.
 
 We have just recently started using priority labels again, which has helped in chocing the most important assignments. We will in the future ensure that all issues have a priority label.
 
