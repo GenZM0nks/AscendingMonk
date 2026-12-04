@@ -6,7 +6,19 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
-ENV_FILE=".env.postgres"
+ENV_FILE="${1:-.env.postgres}"
+PROJECT_NAME="${2:-ascendingmonk-postgres}"
+
+if [[ "$ENV_FILE" != ".env.postgres" && -z "${2:-}" ]]; then
+    echo "Error: An explicit Compose project is required when using an alternative environment file." >&2
+    exit 1
+fi
+
+if [[ "$ENV_FILE" != ".env.postgres" &&
+      "$PROJECT_NAME" == "ascendingmonk-postgres" ]]; then
+    echo "Error: Alternative environment files must not target the development project." >&2
+    exit 1
+fi
 
 if [[ ! -f "$ENV_FILE" ]]; then
     echo "Error: $ENV_FILE does not exist." >&2
@@ -50,6 +62,7 @@ fi
 echo "Provisioning PostgreSQL database roles..."
 
 docker compose \
+    --project-name "$PROJECT_NAME" \
     --env-file "$ENV_FILE" \
     -f compose.postgres.yaml \
     exec -T \

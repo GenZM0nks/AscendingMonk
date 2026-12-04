@@ -1734,6 +1734,9 @@ flowchart TD
     Dev --> Direct
     PG --> Proxy[Local environment with nginx]
     Base --> Proxy
+    GHCR[compose.ghcr.yaml]
+    PG --> Published[Published image environment]
+    GHCR --> Published
     Test[compose.test.yaml]
     E2E[compose.e2e.yaml]
     Test --> GoTests[Go tests]
@@ -1745,7 +1748,28 @@ Goose and the importer are defined using Compose profiles because they are execu
 
 PostgreSQL and Goose use explicitly versioned container images. Database configuration and credentials are supplied through environment files excluded from version control, with example files documenting the required variables.
 
-The production and GHCR configurations still use SQLite and will be adapted separately.
+#### Continuous delivery and published container images
+
+The delivery workflow is configured to publish four PostgreSQL-compatible container images under separate GHCR package names.
+
+| Package name | Responsibility |
+|---|---|
+| `ascendingmonk-postgres` | Go application |
+| `ascendingmonk-postgres-nginx` | Reverse proxy and interaction logging |
+| `ascendingmonk-postgres-playwright` | Browser-based smoke tests |
+| `ascendingmonk-postgres-importer` | SQLite-to-PostgreSQL data migration |
+
+All four images use the same commit SHA for version identification and also receive a `latest` tag.
+
+The GHCR Compose configuration reuses `compose.postgres.yaml` and the shared PostgreSQL provisioning script. It uses a separate Compose project, environment file, network and database volume.
+
+All four delivery artifacts were built and tested locally. An isolated rehearsal verified database provisioning, schema migration, data import, application functionality, browser-based tests, HTTPS through nginx and interaction logging.
+
+Publication to GHCR and access to the new packages remain to be verified.
+
+See the [guide for running published GHCR images locally](How_to/run-ghcr-images-locally.md).
+
+The production Compose configuration and deployment workflow remain unchanged and will be adapted separately.
 
 #### Development and testing environment isolation
 
@@ -1878,6 +1902,18 @@ Separating PostgreSQL infrastructure from application services reduces duplicati
 Database infrastructure can be provisioned and migrated independently of application startup. Application containers can be rebuilt or removed without removing persistent database data.
 
 Compose profiles distinguish temporary migration tools from long-running services. Explicit image versions improve reproducibility and reduce unexpected dependency changes.
+
+#### Separation of delivery and production deployment
+
+Separate PostgreSQL-compatible package names allow us to prepare and publish migration-ready artifacts without replacing the existing SQLite-compatible packages used by production.
+
+Using the same commit SHA across the application, nginx, Playwright and importer images makes it possible to select a consistent set of artifacts for migration rehearsals and later deployment.
+
+Publishing the importer separately allows data migration to be executed independently of normal application startup without requiring Go build tools on the target machine.
+
+Reusing the PostgreSQL infrastructure and provisioning script reduces duplication between local development and published-image environments.
+
+This separation allows continuous delivery to prepare the artifacts before the production database migration and deployment procedures are ready.
 
 #### Test isolation and repeatability
 

@@ -113,7 +113,7 @@ jobs:
         id: meta_go
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
         with:
-          images: ghcr.io/genzm0nks/ascendingmonk
+          images: ghcr.io/genzm0nks/ascendingmonk-postgres
           bake-target: ascendingmonk
           tags: |
             type=raw,value=latest
@@ -123,7 +123,7 @@ jobs:
         id: meta_nginx
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
         with:
-          images: ghcr.io/genzm0nks/ascendingmonk-nginx
+          images: ghcr.io/genzm0nks/ascendingmonk-postgres-nginx
           bake-target: nginx
           tags: |
             type=raw,value=latest
@@ -133,8 +133,18 @@ jobs:
         id: meta_playwright
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
         with:
-          images: ghcr.io/genzm0nks/ascendingmonk-playwright
+          images: ghcr.io/genzm0nks/ascendingmonk-postgres-playwright
           bake-target: playwright
+          tags: |
+            type=raw,value=latest
+            type=sha,format=long,prefix=sha-
+
+      - name: Generate importer image metadata
+        id: meta_importer
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
+        with:
+          images: ghcr.io/genzm0nks/ascendingmonk-postgres-importer
+          bake-target: importer
           tags: |
             type=raw,value=latest
             type=sha,format=long,prefix=sha-
@@ -150,5 +160,7 @@ jobs:
             cwd://${{ steps.meta_nginx.outputs.bake-file-annotations }}
             cwd://${{ steps.meta_playwright.outputs.bake-file-tags }}
             cwd://${{ steps.meta_playwright.outputs.bake-file-annotations }}
-          targets: ascendingmonk,nginx,playwright
+            cwd://${{ steps.meta_importer.outputs.bake-file-tags }}
+            cwd://${{ steps.meta_importer.outputs.bake-file-annotations }}
+          targets: ascendingmonk,nginx,playwright,importer
           push: true
