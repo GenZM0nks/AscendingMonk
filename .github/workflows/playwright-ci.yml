@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 15
 
     env:
-      BASE_URL: http://127.0.0.1:8081
+      BASE_URL: http://127.0.0.1:8082
       TEST_USERNAME: ci-smoke-user
       TEST_EMAIL: ci-smoke-user@example.invalid
       TEST_PASSWORD: aA!4bH_j
@@ -24,20 +24,21 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Create fake database
-        id: fake-database
+      - name: Create test database configuration
         run: |
-          DB_DIR="$(mktemp -d)"
-          echo "db_dir=$DB_DIR" >> "$GITHUB_OUTPUT"
-          sqlite3 "$DB_DIR/test.db" < schema.sql
-          sqlite3 "$DB_DIR/test.db" "INSERT INTO pages(title, url, language, last_updated, content) VALUES ('Fortran', 'fakelink.com', 'en', '19-11-2026 12:00:00.000000000+00:00', 'Fortran...');"
-          sudo chown -R 10001:10001 "$DB_DIR"
+          admin_password="$(openssl rand -hex 24)"
+          test_password="$(openssl rand -hex 24)"
 
-      - name: Start application
-        env:
-          DB_HOST_DIR: ${{ steps.fake-database.outputs.db_dir }}
-          DB_PATH: /data/test.db
-        run: docker compose -f compose.dev.yaml up -d
+          echo "::add-mask::$admin_password"
+          echo "::add-mask::$test_password"
+
+          umask 077
+
+          printf 'TEST_POSTGRES_ADMIN_PASSWORD=%s\nTEST_POSTGRES_PASSWORD=%s\n' \
+            "$admin_password" "$test_password" > .env.test
+
+      - name: Prepare E2E database and application
+        run: bash scripts/provision-e2e-test.sh
 
       - name: Register fake user
         run: |
@@ -83,8 +84,12 @@ jobs:
 
       - name: Clean up
         if: always()
-        env:
-          DB_DIR: ${{ steps.fake-database.outputs.db_dir }}
         run: |
-          docker compose -f compose.dev.yaml down --volumes --remove-orphans || true
-          if [ -n "$DB_DIR" ]; then sudo rm -rf -- "$DB_DIR"; fi
+          if [ -f .env.test ]; then
+            docker compose --env-file .env.test \
+              -f compose.test.yaml \
+              -f compose.e2e.yaml \
+              down --volumes --remove-orphans
+
+            rm -f .env.test
+          fi

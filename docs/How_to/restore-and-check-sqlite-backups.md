@@ -138,7 +138,7 @@ There are three systemd timers:
   `ascendingmonk-azure-upload.timer` Every hour at `:05` UTC Uploads newest local snapshot to `hourly/`
 
   `ascendingmonk-azure-daily.timer` Daily at `00:10` UTC Uploads newest local snapshot to `daily/`
-  
+
 ------------------------------------------------------------------------
 
 Check enabled/active state:

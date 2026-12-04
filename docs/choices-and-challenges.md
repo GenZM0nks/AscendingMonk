@@ -1642,6 +1642,356 @@ To implement a version of smoke tests to have further checks on deployment, give
 ### How was this decided?
 The design goals described above were mostly decided on individual discretion, but the approaches to tackling them evolved through discussion and experimentation.
 
+## 03/12/2026
+
+### Description of choice
+
+#### PostgreSQL migration architecture
+
+The migration separates schema migration, data migration and application operation.
+
+- PostgreSQL runs in a Docker container with persistent storage.
+
+- Goose manages version-controlled SQL schema migrations.
+
+- A standalone Go importer transfers users and pages from SQLite to PostgreSQL.
+
+- The application retains Go's `database/sql` abstraction, using pgx as the PostgreSQL driver.
+
+- Separate database roles handle administration, migrations and application access.
+
+```mermaid
+flowchart LR
+    SQL[Versioned SQL migrations] --> Goose
+    Goose -->|DDL| PG[(PostgreSQL)]
+    SQLite[(SQLite backup)] -->|Read-only| Importer[Go importer]
+    Importer -->|DML| PG
+    App[Go application] -->|Application queries| PG
+    PG --- Volume[(Persistent volume)]
+```
+
+#### Data migration
+
+The importer uses a read-only SQLite transaction and a separate PostgreSQL transaction.
+
+The implementation:
+
+- Requires empty target application tables.
+
+- Preserves user IDs, password hashes and page contents.
+
+- Normalizes timestamps to UTC and truncates them to PostgreSQL's microsecond precision.
+
+- Interprets legacy page timestamps without timezone information as UTC.
+
+- Synchronizes the identity sequence using the SQLite ID high-water mark and maximum existing user ID.
+
+- Excludes existing sessions, requiring users to authenticate again.
+
+```mermaid
+sequenceDiagram
+    participant I as Go importer
+    participant S as SQLite
+    participant P as PostgreSQL
+    I->>S: Read and validate source data
+    S-->>I: Records and ID high-water mark
+    I->>P: Begin transaction
+    I->>P: Lock tables and verify empty target
+    alt Import succeeds
+        I->>P: Insert users and pages
+        I->>P: Verify record counts
+        I->>P: Restart identity sequence
+        I->>P: Commit
+    else Import fails
+        I->>P: Rollback
+    end
+```
+
+The application was adapted to PostgreSQL, including parameter placeholders, `INSERT ... RETURNING` for generated user IDs and `ILIKE` for case-insensitive search.
+
+#### Docker Compose architecture
+
+The Docker Compose configurations separate database infrastructure from application services and distinguish development, testing and deployment environments.
+
+| Compose file | Responsibility |
+|---|---|
+| `compose.postgres.yaml` | Persistent PostgreSQL instance, Goose and SQLite importer |
+| `compose.dev.yaml` | Local application without nginx |
+| `compose.yaml` | Local application with nginx |
+| `compose.test.yaml` | Separate PostgreSQL test instance and Goose |
+| `compose.e2e.yaml` | Application instance for end-to-end testing |
+| `compose.ghcr.yaml` | Local execution of published container images |
+| `compose.prod.yaml` | Production deployment |
+
+The PostgreSQL infrastructure is combined with the relevant application configuration using multiple Compose files.
+
+```mermaid
+flowchart TD
+    PG[compose.postgres.yaml]
+    Dev[compose.dev.yaml]
+    Base[compose.yaml]
+    PG --> Direct[Local development]
+    Dev --> Direct
+    PG --> Proxy[Local environment with nginx]
+    Base --> Proxy
+    GHCR[compose.ghcr.yaml]
+    PG --> Published[Published image environment]
+    GHCR --> Published
+    Test[compose.test.yaml]
+    E2E[compose.e2e.yaml]
+    Test --> GoTests[Go tests]
+    Test --> BrowserTests[E2E environment]
+    E2E --> BrowserTests
+```
+
+Goose and the importer are defined using Compose profiles because they are executed on demand rather than running continuously alongside the application.
+
+PostgreSQL and Goose use explicitly versioned container images. Database configuration and credentials are supplied through environment files excluded from version control, with example files documenting the required variables.
+
+#### Continuous delivery and published container images
+
+The delivery workflow is configured to publish four PostgreSQL-compatible container images under separate GHCR package names.
+
+| Package name | Responsibility |
+|---|---|
+| `ascendingmonk-postgres` | Go application |
+| `ascendingmonk-postgres-nginx` | Reverse proxy and interaction logging |
+| `ascendingmonk-postgres-playwright` | Browser-based smoke tests |
+| `ascendingmonk-postgres-importer` | SQLite-to-PostgreSQL data migration |
+
+All four images use the same commit SHA for version identification and also receive a `latest` tag.
+
+The GHCR Compose configuration reuses `compose.postgres.yaml` and the shared PostgreSQL provisioning script. It uses a separate Compose project, environment file, network and database volume.
+
+All four delivery artifacts were built and tested locally. An isolated rehearsal verified database provisioning, schema migration, data import, application functionality, browser-based tests, HTTPS through nginx and interaction logging.
+
+Publication to GHCR and access to the new packages remain to be verified.
+
+See the [guide for running published GHCR images locally](How_to/run-ghcr-images-locally.md).
+
+The production Compose configuration and deployment workflow remain unchanged and will be adapted separately.
+
+#### Development and testing environment isolation
+
+Local development and automated testing use separate Docker Compose projects, PostgreSQL instances, networks, credentials and volumes.
+
+| Property | Development | Automated testing |
+|---|---|---|
+| Compose project | `ascendingmonk-postgres` | `ascendingmonk-test` |
+| Data | Persistent development data | Synthetic test data |
+| PostgreSQL host access | Not published | Loopback port 5433 |
+| Application access | Loopback port 8081 | Loopback port 8082 for E2E |
+| Data lifecycle | Retained | Reset as required by tests |
+
+The test environment uses one PostgreSQL instance with three dedicated databases.
+
+| Database | Purpose |
+|---|---|
+| `ascendingmonk_app_test` | Application integration tests |
+| `ascendingmonk_import_test` | SQLite-to-PostgreSQL importer integration tests |
+| `ascendingmonk_e2e_test` | Playwright end-to-end tests |
+
+```mermaid
+flowchart TB
+    Browser[Developer browser]
+    GoTests[Go test suite]
+    Playwright[Playwright]
+    subgraph Dev["ascendingmonk-postgres"]
+        App[Development application]
+        DevDB[(Development database)]
+        DevVolume[(Development volume)]
+        App --> DevDB
+        DevDB --- DevVolume
+    end
+    subgraph Test["ascendingmonk-test"]
+        E2EApp[E2E application]
+        subgraph TestPG["PostgreSQL test instance"]
+            AppDB[(Application test DB)]
+            ImportDB[(Importer test DB)]
+            E2EDB[(E2E test DB)]
+        end
+        TestVolume[(Test volume)]
+        E2EApp --> E2EDB
+        TestPG --- TestVolume
+    end
+    Browser -->|8081| App
+    GoTests -->|5433| AppDB
+    GoTests -->|5433| ImportDB
+    Playwright -->|8082| E2EApp
+```
+
+The test databases use a dedicated non-superuser role that owns the test databases. This is simpler than the separation of administration, migration and application roles used in the development environment.
+
+See the [local PostgreSQL development guide](How_to/run-local-postgresql.md).
+
+#### Automated test provisioning and execution
+
+Test infrastructure is provisioned automatically through version-controlled Bash scripts.
+
+| Script | Responsibility |
+|---|---|
+| `provision-test-postgres.sh` | Start PostgreSQL, provision test roles and databases, and apply Goose migrations |
+| `run-go-tests.sh` | Provision test infrastructure and execute the complete Go test suite |
+| `provision-e2e-test.sh` | Provision test infrastructure, reset E2E data, insert synthetic fixtures and start the E2E application |
+
+The same Goose migrations are applied to development and test databases, avoiding separately maintained test schemas.
+
+The Go integration tests use shared database setup and cleanup functions. These verify the target database and role before truncating tables and resetting identity sequences. Database integration tests run sequentially to avoid interference between tests sharing a database.
+
+Importer integration tests are included in the normal Go test suite rather than requiring optional build tags.
+
+The E2E provisioning script resets only the dedicated E2E database and inserts predictable synthetic data before starting the application.
+
+#### Local development commands
+
+The Makefile provides discoverable triggers for database provisioning, Goose migrations, application lifecycle operations and automated testing. It delegates provisioning to existing Bash scripts and infrastructure operations to Docker Compose.
+
+The development application uses `ascendingmonk:local`, while the E2E application uses `ascendingmonk:e2e`. Both use the same Dockerfile. Build operations explicitly recreate the relevant application container to ensure it uses the newly built image.
+
+Local E2E execution uses `make e2e-setup`, documented readiness and synthetic user registration steps, `make e2e-test` and `make test-stop`. The existing GitHub Actions orchestration is retained rather than replaced by a new runner script.
+
+#### Git hooks and continuous integration
+
+The shared provisioning and test scripts are used both locally and in GitHub Actions.
+
+```mermaid
+flowchart TD
+    Developer[Developer]
+    Hook[Pre-push hook]
+    GoCI[GitHub Actions Go test job]
+    E2ECI[GitHub Actions Playwright job]
+    Runner[run-go-tests.sh]
+    E2EScript[provision-e2e-test.sh]
+    Provision[provision-test-postgres.sh]
+    Developer --> Runner
+    Developer --> E2EScript
+    Developer --> Hook
+    Hook -->|After lint checks| Runner
+    GoCI --> Runner
+    E2ECI --> E2EScript
+    Runner --> Provision
+    E2EScript --> Provision
+    Provision --> PG[Start test PostgreSQL]
+    PG --> DB[Provision test databases]
+    DB --> Goose[Apply Goose migrations]
+    Goose --> Go[Execute Go tests]
+    Goose --> E2E[Prepare E2E fixtures and application]
+    E2E --> Playwright[Execute Playwright tests]
+```
+
+GitHub Actions generates temporary test credentials and removes the test infrastructure and configuration after execution.
+
+The production VM will not host a separate automated testing database. Deployment smoke tests will continue to verify the deployed application using a designated test account.
+
+### Reason for choice
+
+#### Separation of migration responsibilities
+
+Goose was selected over Knex because it supports versioned SQL migrations without introducing a Node.js dependency into our Go project.
+
+Separating schema migration from data migration allows each operation to be developed, tested and executed independently. The standalone importer avoids introducing one-time migration responsibilities into normal application startup.
+
+Retaining `database/sql` limits changes to the existing application architecture. Separate database roles follow the principle of least privilege.
+
+Transactional data import reduces the risk of leaving the database in a partially migrated state. The identity sequence is synchronized using transactional `ALTER SEQUENCE ... RESTART` rather than `setval`, whose changes are not rolled back with the transaction.
+
+#### Modular infrastructure configuration
+
+Separating PostgreSQL infrastructure from application services reduces duplication and coupling between Compose configurations.
+
+Database infrastructure can be provisioned and migrated independently of application startup. Application containers can be rebuilt or removed without removing persistent database data.
+
+Compose profiles distinguish temporary migration tools from long-running services. Explicit image versions improve reproducibility and reduce unexpected dependency changes.
+
+#### Separation of delivery and production deployment
+
+Separate PostgreSQL-compatible package names allow us to prepare and publish migration-ready artifacts without replacing the existing SQLite-compatible packages used by production.
+
+Using the same commit SHA across the application, nginx, Playwright and importer images makes it possible to select a consistent set of artifacts for migration rehearsals and later deployment.
+
+Publishing the importer separately allows data migration to be executed independently of normal application startup without requiring Go build tools on the target machine.
+
+Reusing the PostgreSQL infrastructure and provisioning script reduces duplication between local development and published-image environments.
+
+This separation allows continuous delivery to prepare the artifacts before the production database migration and deployment procedures are ready.
+
+#### Test isolation and repeatability
+
+Using PostgreSQL for integration testing ensures that tests exercise the same database technology as the application rather than relying on SQLite as a substitute.
+
+Separate PostgreSQL instances protect valuable development data from destructive test operations. Dedicated databases within the test instance prevent application, importer and E2E tests from interfering with each other's data while avoiding the overhead of running a PostgreSQL container for every test category.
+
+Controlled resets and synthetic fixtures establish predictable initial conditions. Applying the same Goose migrations reduces schema drift between development and testing.
+
+The simplified test role is sufficient for isolated functional testing. It does not replace verification of the restricted application role in the development environment.
+
+#### Automation and consistency
+
+Reusing provisioning and execution scripts across local development, Git hooks and CI reduces duplicated logic and differences between execution environments.
+
+The Makefile simplifies common local operations without duplicating provisioning logic.
+Separate image tags avoid development and E2E builds overwriting the same tag.
+
+Mandatory integration tests prevent database-dependent functionality from being silently excluded from the normal test suite.
+
+Automated provisioning makes test environments reproducible without requiring developers to create databases and apply migrations manually.
+
+Keeping dedicated automated test infrastructure away from the production VM avoids unnecessary resource consumption and reduces the risk of test operations affecting production data.
+
+After production has migrated to PostgreSQL, the intended approach is to refresh authorized local development databases using PostgreSQL backups rather than direct connections to production.
+
+### How was this decided?
+
+Containerized PostgreSQL was a team decision. The detailed migration architecture, tooling and testing infrastructure were selected during implementation through comparison of alternatives, experimentation and verification.
+
+The implementation is subject to team review through the pull request process.
+
+#### Verification of automated testing
+
+The local verification included:
+
+- Successful provisioning and repeated provisioning of the PostgreSQL test infrastructure.
+
+- Successful application of Goose migrations to all three test databases.
+
+- Successful execution of the complete Go test suite.
+
+- Importer integration tests covering successful import, repeated import rejection, insertion failure rollback and identity sequence rollback.
+
+- Six successful Playwright tests covering login and search across Chromium, Firefox and WebKit.
+
+- Successful execution of `go vet`.
+- Successful Makefile lifecycle operations, including stopping, restarting and removing development containers while retaining the database volume.
+- Verified E2E image replacement and successful execution of all six Playwright tests through `make e2e-test` (9 seconds).
+- Successful stopping of the test environment without interrupting development.
+
+Remote CI execution and the complete quality gate remain to be verified.
+
+#### Historical migration rehearsal
+
+The migration was rehearsed locally using a historical SQLite backup.
+
+| Historical migration verification | Result |
+|---|---:|
+| Migrated users | 1959 |
+| Migrated pages | 51 |
+| Independently compared field values | 10050 |
+| Mismatching field values | 0 |
+| Missing records | 0 |
+| Unexpected records | 0 |
+| Migrated sessions | 0 |
+
+Manual application verification covered search, registration, identity generation, login, authenticated navigation and logout.
+
+A synthetic account was created and subsequently removed. Independent field-level verification was repeated afterwards, confirming that the historical data remained unchanged. SHA-256 checksums confirmed that neither the original SQLite backup nor its migration working copy had changed.
+
+Independent verification was repeated after Go and Playwright testing and development container lifecycle operations. All 10050 compared fields still matched, with no missing or unexpected records and no target sessions.
+
+The local rehearsal was successful.
+
+PostgreSQL backup and restoration, production deployment, rollback procedures and production migration will be implemented on this foundation.
+
+
 ## Challenges
 
 | Date (DD/MM/YYYY) | What happened?                                                                                                                                                                                                                                                                         | Who wrote it (and was behind it)? | What did we learn?                                                                                                                                                 |

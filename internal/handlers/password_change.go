@@ -72,7 +72,7 @@ func PasswordChangePost(responseWriter http.ResponseWriter, requestPointer *http
 	}
 
 	var oldPassword string
-	var oldPasswordRow = database.QueryRow("SELECT password FROM users WHERE username = ?", username)
+	var oldPasswordRow = database.QueryRow("SELECT password FROM users WHERE username = $1", username)
 	getOldPasswordError := oldPasswordRow.Scan(&oldPassword)
 	var validationErrors []error
 
@@ -109,7 +109,7 @@ func PasswordChangePost(responseWriter http.ResponseWriter, requestPointer *http
 	}
 
 	var userID uint64
-	userIDRow := database.QueryRow("SELECT id FROM users WHERE username = ?", username)
+	userIDRow := database.QueryRow("SELECT id FROM users WHERE username = $1", username)
 	scanForIDError := userIDRow.Scan(&userID)
 
 	if scanForIDError != nil {
@@ -151,8 +151,8 @@ func UpdatePassword(username, newPassword string) (err error) {
 	}
 
 	result, err := database.Execute(
-		"UPDATE users SET password = ?, created_at = ? WHERE username = ?",
-		string(passwordHash), time.Now(), username)
+		"UPDATE users SET password = $1, created_at = $2 WHERE username = $3",
+		string(passwordHash), time.Now().UTC(), username)
 
 	if err != nil {
 		return err

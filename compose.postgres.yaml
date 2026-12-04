@@ -1,0 +1,63 @@
+---
+name: ascendingmonk-postgres
+
+services:
+  postgres:
+    image: postgres:17.12
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+  goose:
+    image: ghcr.io/pressly/goose:v3.30.2
+    profiles:
+      - migration
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      GOOSE_DRIVER: postgres
+      GOOSE_DBSTRING: "postgres://${MIGRATION_DB_USER:?Required}:${MIGRATION_DB_PASSWORD:?Required}@postgres:5432/${POSTGRES_DB:?Required}?sslmode=disable"
+      GOOSE_MIGRATION_DIR: /migrations
+      GOOSE_TABLE: migration.goose_db_version
+    volumes:
+      - ./migrations:/migrations:ro
+  importer:
+    build:
+      context: .
+      dockerfile: cmd/sqlite-to-postgres/Dockerfile
+    image: ascendingmonk-importer:local
+    profiles:
+      - import
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SQLITE_PATH: /data/source.sqlite
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: ${POSTGRES_DB:?Required}
+      PGUSER: ${MIGRATION_DB_USER:?Required}
+      PGPASSWORD: ${MIGRATION_DB_PASSWORD:?Required}
+      PGSSLMODE: disable
+    volumes:
+      - type: bind
+        source: ${SQLITE_SOURCE_PATH:-./internal/dataimport/testdata/fixture.sqlite}
+        target: /data/source.sqlite
+        read_only: true
+        bind:
+          create_host_path: false
+
+volumes:
+  postgres_data:

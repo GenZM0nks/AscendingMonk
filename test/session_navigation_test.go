@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/GenZM0nks/AscendingMonk/internal/database"
 	"github.com/GenZM0nks/AscendingMonk/internal/handlers"
 	"golang.org/x/crypto/bcrypt"
 	"golang.org/x/net/html"
@@ -19,11 +18,6 @@ import (
 func TestSessionNavigation(t *testing.T) {
 	t.Chdir("..")
 	db := SetupTestDatabase(t)
-	database.SetDatabase(db)
-	t.Cleanup(func() {
-		db.Close()
-		database.SetDatabase(nil)
-	})
 
 	sessionCookie := loginNavigationUser(t, db)
 
@@ -33,12 +27,12 @@ func TestSessionNavigation(t *testing.T) {
 		checkNavigation(t, &http.Cookie{Name: "session_token", Value: "unknown"}, false)
 	})
 	t.Run("expired session", func(t *testing.T) {
-		if _, err := db.Exec("UPDATE session_tokens SET created_at = ? WHERE session_value = ?", time.Now().Add(-3*time.Hour), sessionCookie.Value); err != nil {
+		if _, err := db.Exec("UPDATE session_tokens SET created_at = $1 WHERE session_value = $2", time.Now().UTC().Add(-3*time.Hour), sessionCookie.Value); err != nil {
 			t.Fatal(err)
 		}
 		checkNavigation(t, sessionCookie, false)
 		var count int
-		if err := db.QueryRow("SELECT COUNT(*) FROM session_tokens WHERE session_value = ?", sessionCookie.Value).Scan(&count); err != nil {
+		if err := db.QueryRow("SELECT COUNT(*) FROM session_tokens WHERE session_value = $1", sessionCookie.Value).Scan(&count); err != nil {
 			t.Fatal(err)
 		}
 		if count != 0 {
@@ -53,7 +47,7 @@ func loginNavigationUser(t *testing.T, db *sql.DB) *http.Cookie {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec("INSERT INTO users (username, email, password, created_at) VALUES (?, ?, ?, ?)", "navigation-user", "navigation@example.com", string(hash), time.Now()); err != nil {
+	if _, err := db.Exec("INSERT INTO users (username, email, password, created_at) VALUES ($1, $2, $3, $4)", "navigation-user", "navigation@example.com", string(hash), time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -99,17 +93,28 @@ func checkNavigation(t *testing.T, cookie *http.Cookie, loggedIn bool) {
 		t.Errorf("Failed to parse HTML")
 	}
 
-	publicNavLinks := [3]string{"nav-register", "nav-login", "nav-weather"}
-	privateNavLinks := [2]string{"nav-logout", "nav-weather"}
+	publicNavLinks := [4]string{
+		"nav-logo",
+		"nav-login",
+		"nav-register",
+		"nav-weather",
+	}
+
+	privateNavLinks := [3]string{
+		"nav-logo",
+		"nav-logout",
+		"nav-weather",
+	}
+
 	var want []string
 
 	if loggedIn {
-		want = publicNavLinks[:]
-	} else {
 		want = privateNavLinks[:]
+	} else {
+		want = publicNavLinks[:]
 	}
 
-	if got := linksGotten; slices.Equal(got, want) {
+	if got := linksGotten; !slices.Equal(got, want) {
 		t.Errorf("%v visible, want %v", got, want)
 	}
 }
