@@ -327,6 +327,17 @@ cp -n .env.test.example .env.test
 
 Configure distinct test passwords for `TEST_POSTGRES_ADMIN_PASSWORD` and `TEST_POSTGRES_PASSWORD` in `.env.test`. Use separate passwords from development, for example generated with `openssl rand -hex 24`.
 
+The `.env.test` file is authoritative for the test database credentials.
+Every provisioning run reconciles both the PostgreSQL administrator
+password and the test role password with the validated configuration.
+
+This allows test credentials to be regenerated without deleting the
+existing PostgreSQL test volume.
+
+Automatic password reconciliation is specific to the disposable test
+environment. Development and production database credentials are not
+automatically rotated by this script.
+
 The test environment uses synthetic data only. Its provisioning scripts establish the required databases and apply the same Goose migrations as development.
 
 ### Configuration loader tests

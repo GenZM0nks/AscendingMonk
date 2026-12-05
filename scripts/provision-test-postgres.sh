@@ -31,12 +31,17 @@ echo "Starting PostgreSQL test infrastructure..."
 echo "Provisioning test role and databases..."
 
 "${compose[@]}" exec -T \
+    -e TEST_POSTGRES_ADMIN_PASSWORD \
     -e TEST_POSTGRES_PASSWORD \
     postgres-test \
     psql -X -U postgres -d postgres \
     -v ON_ERROR_STOP=1 <<'SQL'
 
+\getenv admin_password TEST_POSTGRES_ADMIN_PASSWORD
 \getenv test_password TEST_POSTGRES_PASSWORD
+
+-- Reconcile credentials for the disposable test environment.
+ALTER ROLE postgres PASSWORD :'admin_password';
 
 SELECT format(
     'CREATE ROLE ascendingmonk_test LOGIN PASSWORD %L',
@@ -50,6 +55,7 @@ WHERE NOT EXISTS (
 \gexec
 
 ALTER ROLE ascendingmonk_test
+    LOGIN PASSWORD :'test_password'
     NOSUPERUSER NOCREATEDB NOCREATEROLE
     NOREPLICATION NOBYPASSRLS;
 
