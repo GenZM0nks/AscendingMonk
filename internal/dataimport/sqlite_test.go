@@ -57,22 +57,33 @@ func TestReadSource(t *testing.T) {
 		t.Fatalf("unexpected high-water mark: %d", data.UserHighWater)
 	}
 
+	assertSourceUsers(t, data.Users)
+	assertSourcePages(t, data.Pages)
+}
+
+func assertSourceUsers(t *testing.T, users []User) {
+	t.Helper()
+
 	expectedIDs := []int64{1, 3, 7}
 
-	for i, user := range data.Users {
+	for i, user := range users {
 		if user.ID != expectedIDs[i] {
 			t.Fatalf("unexpected user ID: %d", user.ID)
 		}
 	}
 
-	if data.Users[0].Password != "synthetic_hash_alice" {
+	if users[0].Password != "synthetic_hash_alice" {
 		t.Fatal("password hash was not preserved")
 	}
+}
+
+func assertSourcePages(t *testing.T, pages []Page) {
+	t.Helper()
 
 	var nullTimestamps int
 	var foundDanishPage bool
 
-	for _, page := range data.Pages {
+	for _, page := range pages {
 		if page.LastUpdated == nil {
 			nullTimestamps++
 		}

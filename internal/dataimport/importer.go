@@ -15,8 +15,7 @@ type Result struct {
 // Import transfers validated SQLite data to an empty PostgreSQL database.
 func Import(
 	ctx context.Context,
-	source *sql.DB,
-	target *sql.DB,
+	source, target *sql.DB,
 ) (Result, error) {
 	data, err := ReadSource(ctx, source)
 	if err != nil {
