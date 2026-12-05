@@ -25,37 +25,17 @@ if [[ ! -f "$ENV_FILE" ]]; then
     exit 1
 fi
 
-# Load and export database configuration.
-set -a
-# shellcheck source=/dev/null
-source "$ENV_FILE"
-set +a
+# Load and validate database configuration.
+# shellcheck source=scripts/lib/postgres-env.sh
+source "$ROOT_DIR/scripts/lib/postgres-env.sh"
 
-# Validate required configuration.
-: "${POSTGRES_DB:?POSTGRES_DB is required}"
-: "${POSTGRES_USER:?POSTGRES_USER is required}"
-: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}"
-: "${MIGRATION_DB_USER:?MIGRATION_DB_USER is required}"
-: "${MIGRATION_DB_PASSWORD:?MIGRATION_DB_PASSWORD is required}"
-: "${APP_DB_USER:?APP_DB_USER is required}"
-: "${APP_DB_PASSWORD:?APP_DB_PASSWORD is required}"
+load_postgres_env "$ENV_FILE" postgres
 
+# Database roles must have separate responsibilities.
 if [[ "$POSTGRES_USER" == "$MIGRATION_DB_USER" ||
       "$POSTGRES_USER" == "$APP_DB_USER" ||
       "$MIGRATION_DB_USER" == "$APP_DB_USER" ]]; then
     echo "Error: Database roles must be distinct." >&2
-    exit 1
-fi
-
-# Validate values used in the Goose connection URI.
-if [[ ! "$MIGRATION_DB_PASSWORD" =~ ^[a-zA-Z0-9]+$ ]]; then
-    echo "Error: Migration database password must be alphanumeric." >&2
-    exit 1
-fi
-
-if [[ ! "$MIGRATION_DB_USER" =~ ^[a-zA-Z0-9_]+$ ||
-      ! "$POSTGRES_DB" =~ ^[a-zA-Z0-9_]+$ ]]; then
-    echo "Error: Migration role and database names must contain only letters, digits and underscores." >&2
     exit 1
 fi
 

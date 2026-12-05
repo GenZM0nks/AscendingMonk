@@ -5,6 +5,10 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
+echo "Running configuration loader tests..."
+
+bash scripts/tests/postgres-env-test.sh
+
 ENV_FILE=".env.test"
 
 if [[ ! -f "$ENV_FILE" ]]; then
@@ -13,10 +17,11 @@ if [[ ! -f "$ENV_FILE" ]]; then
     exit 1
 fi
 
-set -a
-# shellcheck source=/dev/null
-source "$ENV_FILE"
-set +a
+# Load and validate test database configuration.
+# shellcheck source=scripts/lib/postgres-env.sh
+source "$ROOT_DIR/scripts/lib/postgres-env.sh"
+
+load_postgres_env "$ENV_FILE" test
 
 bash scripts/provision-test-postgres.sh
 

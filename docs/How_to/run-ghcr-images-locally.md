@@ -106,8 +106,28 @@ APP_DB_PASSWORD=REPLACE_WITH_APPLICATION_PASSWORD
 
 Use a different password for each database role.
 
-The migration password must be alphanumeric because it is included in the
-PostgreSQL connection URL used by Goose.
+The provisioning script uses the shared PostgreSQL configuration loader.
+The supported environment file format is intentionally restricted:
+
+- Use `KEY=VALUE` assignments without quotes or surrounding whitespace.
+- Use separate lines for comments.
+- All database passwords must contain only letters and digits.
+- Database and role names must contain only letters, digits and underscores.
+- `IMAGE_SHA` must contain the full 40-character hexadecimal commit SHA.
+- Unknown keys, duplicate keys and shell expressions are rejected.
+
+The optional `SQLITE_SOURCE_PATH` value supports letters, digits,
+underscores, hyphens, periods, forward slashes, colons and internal spaces.
+Use forward slashes rather than Windows backslashes.
+
+The loader validates the complete configuration before exporting its
+values. Configuration files are not executed as shell scripts.
+
+Values present in the file override inherited environment variables
+when the provisioning script loads the configuration. Direct Docker
+Compose commands retain Compose's native environment-variable precedence.
+
+Avoid exporting conflicting configuration variables in the terminal.
 
 The `.env.ghcr` file is excluded from Git. Keep it private and do not reuse
 production credentials.

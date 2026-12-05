@@ -12,18 +12,11 @@ if [[ ! -f "$ENV_FILE" ]]; then
     exit 1
 fi
 
-set -a
-# shellcheck source=/dev/null
-source "$ENV_FILE"
-set +a
+# Load and validate test database configuration.
+# shellcheck source=scripts/lib/postgres-env.sh
+source "$ROOT_DIR/scripts/lib/postgres-env.sh"
 
-: "${TEST_POSTGRES_ADMIN_PASSWORD:?Required}"
-: "${TEST_POSTGRES_PASSWORD:?Required}"
-
-if [[ ! "$TEST_POSTGRES_PASSWORD" =~ ^[a-zA-Z0-9]+$ ]]; then
-    echo "Error: Test database password must be alphanumeric." >&2
-    exit 1
-fi
+load_postgres_env "$ENV_FILE" test
 
 compose=(
     docker compose

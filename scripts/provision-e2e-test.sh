@@ -5,6 +5,12 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
+# Load and validate test database configuration.
+# shellcheck source=scripts/lib/postgres-env.sh
+source "$ROOT_DIR/scripts/lib/postgres-env.sh"
+
+load_postgres_env ".env.test" test
+
 bash scripts/provision-test-postgres.sh
 
 compose=(

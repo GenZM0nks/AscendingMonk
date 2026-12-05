@@ -94,11 +94,33 @@ Run the command separately for each password.
 
 Hexadecimal passwords avoid characters that require additional escaping when used in the PostgreSQL connection URI constructed for Goose.
 
-The provisioning script validates the values used in the Goose connection URI:
+### Environment file format
 
-- `MIGRATION_DB_PASSWORD` must contain only letters and digits.
-- `MIGRATION_DB_USER` and `POSTGRES_DB` must contain only letters, digits and underscores.
-- Invalid values are rejected before database role provisioning begins.
+The provisioning and test scripts use a shared configuration loader
+(`scripts/lib/postgres-env.sh`). Environment files are read as data
+rather than executed as Bash scripts.
+
+The supported configuration format is intentionally restricted:
+
+- Use `KEY=VALUE` assignments without quotes or surrounding whitespace.
+- Blank lines and separate comment lines beginning with `#` are supported.
+- All database passwords must contain only letters and digits.
+- Database and role names must contain only letters, digits and underscores.
+- Required values must not be empty.
+- Unknown and duplicate keys are rejected.
+- Shell commands, variable expansion and inline comments are not supported.
+- Both LF and CRLF line endings are supported.
+
+The loader validates the complete file before exporting its values.
+Validation errors do not include configuration values.
+
+The validated file values override inherited environment variables for
+the keys present in the file. Direct Docker Compose commands, including
+Make targets that invoke Compose directly, retain Compose's native
+environment-variable precedence.
+
+Avoid exporting conflicting database configuration variables in the
+terminal when working with these environments.
 
 ### Database roles
 
@@ -306,6 +328,24 @@ cp -n .env.test.example .env.test
 Configure distinct test passwords for `TEST_POSTGRES_ADMIN_PASSWORD` and `TEST_POSTGRES_PASSWORD` in `.env.test`. Use separate passwords from development, for example generated with `openssl rand -hex 24`.
 
 The test environment uses synthetic data only. Its provisioning scripts establish the required databases and apply the same Goose migrations as development.
+
+### Configuration loader tests
+
+The shared configuration loader tests run automatically before database
+provisioning when using `make test`.
+
+They can also be run independently of Docker and PostgreSQL:
+
+```bash
+bash scripts/tests/postgres-env-test.sh
+```
+
+The tests use temporary files and synthetic configuration values.
+They verify supported configuration formats, validation, environment
+precedence and rejection of shell expressions without executing them.
+
+A failed configuration loader test prevents the subsequent database
+provisioning and Go test execution.
 
 ### Go tests
 
