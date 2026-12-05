@@ -32,7 +32,7 @@ func main() {
 	}
 
 	defer func() {
-		if closeErr := database.Close(); closeErr != nil {
+		if database.Close() != nil {
 			log.Print("Failed to close database connection")
 		}
 	}()

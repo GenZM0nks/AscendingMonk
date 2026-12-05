@@ -3,8 +3,12 @@ package database
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"net"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgconn"
 
 	// Register the PostgreSQL driver with database/sql.
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -27,18 +31,49 @@ func Connect() error {
 	defer cancel()
 
 	if pingErr := db.PingContext(ctx); pingErr != nil {
-		if closeErr := db.Close(); closeErr != nil {
-			return fmt.Errorf(
-				"failed to connect to PostgreSQL and close database handle",
+		connectionErr := classifyConnectionError(pingErr)
+
+		if db.Close() != nil {
+			return errors.Join(
+				connectionErr,
+				errors.New("failed to close database handle"),
 			)
 		}
 
-		return fmt.Errorf("failed to connect to PostgreSQL")
+		return connectionErr
 	}
 
 	database = db
 
 	return nil
+}
+
+// classifyConnectionError returns a safe diagnostic without exposing
+// the underlying connection error or sensitive connection details.
+func classifyConnectionError(err error) error {
+	var pgErr *pgconn.PgError
+
+	if errors.As(err, &pgErr) {
+		switch pgErr.Code {
+		case "28P01":
+			return errors.New("PostgreSQL password authentication failed")
+		case "28000":
+			return errors.New("PostgreSQL authorization failed")
+		case "3D000":
+			return errors.New("PostgreSQL database does not exist")
+		}
+	}
+
+	if errors.Is(err, context.DeadlineExceeded) {
+		return errors.New("PostgreSQL connection timed out")
+	}
+
+	var netErr net.Error
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		return errors.New("PostgreSQL connection timed out")
+	}
+
+	return errors.New("failed to connect to PostgreSQL")
 }
 
 // Close closes the database connection if `database` is initialized,
