@@ -11,10 +11,14 @@ For local development using locally built images, see
 
 ## Prerequisites
 
+- Bash 4.0 or later (Git Bash on Windows).
 - OpenSSL.
 - A local checkout of the repository.
 - The full Git commit SHA of a successfully published PostgreSQL-compatible release.
 - Authorized GitHub credentials because the packages are private.
+
+Check the Bash version with `bash --version`. On macOS, the default system
+Bash is too old. Install a newer Bash and ensure it is available on `PATH`.
 
 Run the commands from the repository root.
 

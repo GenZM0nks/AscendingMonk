@@ -44,10 +44,13 @@ The automated testing environment uses a separate PostgreSQL instance, network a
 ## Prerequisites
 
 - Docker Engine or Docker Desktop with Docker Compose
-- GNU Make and Bash (Git Bash on Windows)
+- GNU Make and Bash 4.0 or later (Git Bash on Windows)
 - Go for running the Go test suite locally
 - Node.js 24 and npm for Playwright E2E tests
 - curl for checking application readiness and registering the synthetic E2E user
+
+Check the Bash version with `bash --version`. On macOS, the default system
+Bash is too old. Install a newer Bash and ensure it is available on `PATH`.
 
 Run the following commands from the repository root. Run `make` to list the available targets.
 

@@ -3,6 +3,11 @@
 # Load a restricted PostgreSQL environment file as data.
 # Supported profiles: postgres and test.
 load_postgres_env() {
+    if (( BASH_VERSINFO[0] < 4 )); then
+        echo "Error: PostgreSQL configuration requires Bash 4.0 or later. Current version: $BASH_VERSION." >&2
+        return 1
+    fi
+
     local env_file="$1"
     local profile="$2"
     local line key value name
