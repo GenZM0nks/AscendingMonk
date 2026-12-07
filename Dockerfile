@@ -8,7 +8,7 @@ RUN go mod download
 
 COPY . .
 
-ENV CGO_ENABLED=1
+ENV CGO_ENABLED=0
 RUN go build -o /out/ascendingmonk ./cmd/main
 
 
@@ -25,15 +25,11 @@ RUN apt-get update \
     && groupadd --system --gid 10001 ascendingmonk \
     && useradd --system --uid 10001 \
        --gid ascendingmonk \
-       --no-create-home ascendingmonk \
-    && mkdir -p /data \
-    && chown ascendingmonk:ascendingmonk /data
+       --no-create-home ascendingmonk
 
 COPY --from=builder /out/ascendingmonk /app/ascendingmonk
 COPY --from=builder /src/web/templates /app/web/templates
 COPY --from=builder /src/web/static /app/web/static
-
-ENV DB_PATH=/data/ascendingmonk.db
 
 USER ascendingmonk
 
