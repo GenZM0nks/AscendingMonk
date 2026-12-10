@@ -20,8 +20,8 @@ Then add a `loki.source.file` to forward the log to Loki, which forwards it to G
 
 ```hcl
 loki.source.file "<name>" {
-	targets    = local.file_match.<name>.targets
-	forward_to = [loki.process.<name>.receiver]
+  targets    = local.file_match.<name>.targets
+  forward_to = [loki.process.<name>.receiver]
 }
 ```
 
