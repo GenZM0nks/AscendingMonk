@@ -1,0 +1,72 @@
+remotecfg {
+	url            = "https://fleet-management-prod-016.grafana.net"
+	id             = "Ascending-Monk"
+	poll_frequency = "60s"
+	attributes     = encoding.from_json(coalesce(`{}`, `{}`))
+
+	basic_auth {
+		username = "1943735"
+		password = sys.env("GCLOUD_RW_API_KEY")
+	}
+}
+
+local.file_match "interaction_log" {
+	path_targets = [
+		{
+			__path__ = "/var/log/nginx/interactions.jsonl",
+			job      = "interaction-logs",
+			host     = "prod-azure-vm",
+		},
+	]
+}
+
+loki.source.file "interaction_log" {
+    targets    = local.file_match.interaction_log.targets
+    forward_to = [loki.process.interaction_log.receiver]
+}
+
+loki.process "interaction_log" {
+    forward_to = [loki.write.cloud.receiver]
+
+    stage.json {
+        expressions = {
+            timestamp = "",
+        }
+    }
+
+    stage.timestamp {
+        source            = "timestamp"
+        format            = "RFC3339"
+        action_on_failure = "skip"
+    }
+}
+
+loki.write "cloud" {
+	endpoint {
+		url = "https://logs-prod-025.grafana.net/loki/api/v1/push"
+
+		basic_auth {
+			username = "1901506"
+			password = sys.env("GCLOUD_LOKI_W_KEY")
+		}
+	}
+}
+
+prometheus.exporter.unix "host" { }
+
+prometheus.scrape "host" {
+	targets    = prometheus.exporter.unix.host.targets
+	forward_to = [prometheus.remote_write.metrics_hosted_prometheus.receiver]
+}
+
+prometheus.remote_write "metrics_hosted_prometheus" {
+	endpoint {
+		name = "hosted-prometheus"
+		url  = "https://prometheus-prod-39-prod-eu-north-0.grafana.net/api/prom/push"
+
+		basic_auth {
+			username = "3811679"
+			password = sys.env("GCLOUD_RW_API_KEY")
+		}
+	}
+}
