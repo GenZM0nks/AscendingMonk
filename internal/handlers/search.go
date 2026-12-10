@@ -22,7 +22,7 @@ func fetchSearchResults(query string, language string) (results []SearchResult, 
 		return results, nil
 	}
 
-	dbQueryTitle := `SELECT title, url, content FROM pages WHERE language = ? AND title LIKE ?`
+	dbQueryTitle := `SELECT title, url, content FROM pages WHERE language = $1 AND title ILIKE $2`
 	rowsTitle, errTitle := database.Query(dbQueryTitle, language, "%"+query+"%")
 
 	if errTitle != nil {
@@ -31,8 +31,8 @@ func fetchSearchResults(query string, language string) (results []SearchResult, 
 
 	defer rowsTitle.Close()
 
-	dbQueryContent := `SELECT title, url, content FROM pages WHERE language = ? AND content LIKE ? AND title not LIKE ?`
-	rowsContent, err := database.Query(dbQueryContent, language, "%"+query+"%", "%"+query+"%")
+	dbQueryContent := `SELECT title, url, content FROM pages WHERE language = $1 AND content ILIKE $2 AND title NOT ILIKE $2`
+	rowsContent, err := database.Query(dbQueryContent, language, "%"+query+"%")
 
 	if err != nil {
 		return nil, err

@@ -1,0 +1,7 @@
+[sqlfluff]
+dialect = sqlite
+templater = raw
+max_line_length = 400
+
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = upper

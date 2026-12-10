@@ -1,0 +1,606 @@
+apiVersion: dashboard.grafana.app/v2
+kind: Dashboard
+metadata:
+  name: bulpkl9
+spec:
+  annotations:
+    - kind: AnnotationQuery
+      spec:
+        builtIn: true
+        enable: true
+        hide: true
+        iconColor: rgba(0, 211, 255, 1)
+        name: Annotations & Alerts
+        query:
+          datasource:
+            name: '-- Grafana --'
+          group: grafana
+          kind: DataQuery
+          spec: {}
+          version: v0
+  cursorSync: 'Off'
+  description: Request volume, response-size content ratio, top search queries and per-IP interaction time from /var/log/nginx/interactions.jsonl.
+  editable: true
+  elements:
+    panel-1:
+      kind: Panel
+      spec:
+        data:
+          kind: QueryGroup
+          spec:
+            queries:
+              - kind: PanelQuery
+                spec:
+                  hidden: false
+                  query:
+                    datasource:
+                      name: grafanacloud-logs
+                    group: loki
+                    kind: DataQuery
+                    spec:
+                      direction: backward
+                      editorMode: code
+                      expr: (sum(count_over_time({filename="/var/log/nginx/interactions.jsonl"} | json | __error__="" | uri=~"/|/search|/api/search" | query!="" | label_format answered=`{{ if or (contains "{\"data\":[]}" .response_body) (contains "<divid=\"results\"></div>" (regexReplaceAll "\\s+" .response_body "")) }}no{{ else }}yes{{ end }}` | answered="yes" [$__range])) or vector(0)) / sum(count_over_time({filename="/var/log/nginx/interactions.jsonl"} | json | __error__="" | uri=~"/|/search|/api/search" | query!="" [$__range]))
+                      queryType: instant
+                    version: v0
+                  refId: A
+            queryOptions: {}
+            transformations: []
+        description: Search requests (/, /search, /api/search with a query) with results (not {"data":[]} or an empty results div)
+        id: 1
+        links: []
+        title: Search responses with content
+        vizConfig:
+          group: gauge
+          kind: VizConfig
+          spec:
+            fieldConfig:
+              defaults:
+                decimals: 1
+                max: 1
+                min: 0
+                thresholds:
+                  mode: absolute
+                  steps:
+                    - color: red
+                      value: 0
+                    - color: yellow
+                      value: 0.8
+                    - color: green
+                      value: 0.9
+                unit: percentunit
+              overrides: []
+            options:
+              barShape: flat
+              barWidthFactor: 0.5
+              effects:
+                barGlow: false
+                centerGlow: false
+                gradient: false
+              endpointMarker: point
+              minVizHeight: 75
+              minVizWidth: 75
+              orientation: auto
+              reduceOptions:
+                calcs:
+                  - lastNotNull
+                fields: ''
+                values: false
+              segmentCount: 1
+              segmentSpacing: 0.3
+              shape: gauge
+              showThresholdLabels: false
+              showThresholdMarkers: false
+              sizing: auto
+              sparkline: false
+              textMode: auto
+          version: 13.4.0-44730370174
+    panel-2:
+      kind: Panel
+      spec:
+        data:
+          kind: QueryGroup
+          spec:
+            queries:
+              - kind: PanelQuery
+                spec:
+                  hidden: false
+                  query:
+                    datasource:
+                      name: grafanacloud-logs
+                    group: loki
+                    kind: DataQuery
+                    spec:
+                      expr: sum(count_over_time({filename="/var/log/nginx/interactions.jsonl"} [$__range]))
+                      queryType: instant
+                    version: v0
+                  refId: A
+            queryOptions: {}
+            transformations: []
+        description: ''
+        id: 2
+        links: []
+        title: Total requests
+        vizConfig:
+          group: stat
+          kind: VizConfig
+          spec:
+            fieldConfig:
+              defaults:
+                thresholds:
+                  mode: absolute
+                  steps:
+                    - color: green
+                      value: 0
+                    - color: red
+                      value: 80
+                unit: short
+              overrides: []
+            options:
+              colorMode: none
+              graphMode: none
+              justifyMode: auto
+              orientation: auto
+              percentChangeColorMode: standard
+              reduceOptions:
+                calcs:
+                  - lastNotNull
+                fields: ''
+                values: false
+              showPercentChange: false
+              textMode: auto
+              wideLayout: true
+          version: 13.4.0-44730370174
+    panel-4:
+      kind: Panel
+      spec:
+        data:
+          kind: QueryGroup
+          spec:
+            queries:
+              - kind: PanelQuery
+                spec:
+                  hidden: false
+                  query:
+                    datasource:
+                      name: grafanacloud-logs
+                    group: loki
+                    kind: DataQuery
+                    spec:
+                      expr: sum by (uri) (count_over_time({filename="/var/log/nginx/interactions.jsonl"} | json | __error__="" [$__auto]))
+                      legendFormat: '{{uri}}'
+                      queryType: range
+                    version: v0
+                  refId: A
+            queryOptions: {}
+            transformations: []
+        description: ''
+        id: 4
+        links: []
+        title: Requests over time
+        vizConfig:
+          group: timeseries
+          kind: VizConfig
+          spec:
+            fieldConfig:
+              defaults:
+                color:
+                  mode: palette-classic
+                custom:
+                  axisBorderShow: false
+                  axisCenteredZero: false
+                  axisColorMode: text
+                  axisLabel: ''
+                  axisPlacement: auto
+                  barAlignment: 0
+                  barWidthFactor: 0.6
+                  drawStyle: bars
+                  fillOpacity: 80
+                  gradientMode: none
+                  hideFrom:
+                    legend: false
+                    tooltip: false
+                    viz: false
+                  insertNulls: false
+                  lineInterpolation: linear
+                  lineWidth: 1
+                  pointSize: 5
+                  scaleDistribution:
+                    type: linear
+                  showPoints: auto
+                  showValues: false
+                  spanNulls: false
+                  stacking:
+                    group: A
+                    mode: normal
+                  thresholdsStyle:
+                    mode: 'off'
+                thresholds:
+                  mode: absolute
+                  steps:
+                    - color: green
+                      value: 0
+                    - color: red
+                      value: 80
+                unit: short
+              overrides: []
+            options:
+              legend:
+                calcs:
+                  - sum
+                displayMode: list
+                placement: bottom
+                showLegend: true
+              tooltip:
+                hideZeros: false
+                mode: multi
+                sort: desc
+          version: 13.4.0-44730370174
+    panel-5:
+      kind: Panel
+      spec:
+        data:
+          kind: QueryGroup
+          spec:
+            queries:
+              - kind: PanelQuery
+                spec:
+                  hidden: false
+                  query:
+                    datasource:
+                      name: grafanacloud-logs
+                    group: loki
+                    kind: DataQuery
+                    spec:
+                      expr: topk(10, sum by (uri) (count_over_time({filename="/var/log/nginx/interactions.jsonl"} | json | __error__="" [$__range])))
+                      format: table
+                      queryType: instant
+                    version: v0
+                  refId: A
+            queryOptions: {}
+            transformations:
+              - group: organize
+                kind: Transformation
+                spec:
+                  options:
+                    excludeByName:
+                      Time: true
+                    renameByName:
+                      'Value #A': Requests
+              - group: sortBy
+                kind: Transformation
+                spec:
+                  options:
+                    sort:
+                      - desc: true
+                        field: Requests
+        description: ''
+        id: 5
+        links: []
+        title: Requests by endpoint
+        vizConfig:
+          group: barchart
+          kind: VizConfig
+          spec:
+            fieldConfig:
+              defaults:
+                color:
+                  mode: palette-classic
+                custom:
+                  axisBorderShow: false
+                  axisCenteredZero: false
+                  axisColorMode: text
+                  axisLabel: ''
+                  axisPlacement: auto
+                  fillOpacity: 80
+                  gradientMode: none
+                  hideFrom:
+                    legend: false
+                    tooltip: false
+                    viz: false
+                  lineWidth: 1
+                  scaleDistribution:
+                    type: linear
+                  thresholdsStyle:
+                    mode: 'off'
+                thresholds:
+                  mode: absolute
+                  steps:
+                    - color: green
+                      value: 0
+                    - color: red
+                      value: 80
+                unit: short
+              overrides: []
+            options:
+              barRadius: 0
+              barWidth: 0.97
+              fullHighlight: false
+              groupWidth: 0.7
+              legend:
+                calcs: []
+                displayMode: list
+                placement: bottom
+                showLegend: false
+              orientation: horizontal
+              showValue: auto
+              stacking: none
+              tooltip:
+                hideZeros: false
+                mode: single
+                sort: none
+              xField: uri
+              xTickLabelRotation: 0
+              xTickLabelSpacing: 0
+          version: 13.4.0-44730370174
+    panel-6:
+      kind: Panel
+      spec:
+        data:
+          kind: QueryGroup
+          spec:
+            queries:
+              - kind: PanelQuery
+                spec:
+                  hidden: false
+                  query:
+                    datasource:
+                      name: grafanacloud-logs
+                    group: loki
+                    kind: DataQuery
+                    spec:
+                      expr: sum by (query, answered) (count_over_time({filename="/var/log/nginx/interactions.jsonl"} | json | __error__="" | uri=~`/(search|api/search)?([?].*)?` | query!="" | label_format answered=`{{ if or (contains "{\"data\":[]}" .response_body) (contains "<divid=\"results\"></div>" (regexReplaceAll "\\s+" .response_body "")) }}no{{ else }}yes{{ end }}` [$__range]))
+                      format: table
+                      queryType: instant
+                    version: v0
+                  refId: A
+            queryOptions: {}
+            transformations:
+              - group: organize
+                kind: Transformation
+                spec:
+                  options:
+                    excludeByName:
+                      Time: true
+                    indexByName:
+                      'Value #A': 1
+                      answered: 2
+                      query: 0
+                    renameByName:
+                      'Value #A': Count
+                      answered: Got response
+                      query: Query
+              - group: sortBy
+                kind: Transformation
+                spec:
+                  options:
+                    sort:
+                      - desc: true
+                        field: Count
+                      - desc: true
+                        field: Got response
+        description: ''
+        id: 6
+        links: []
+        title: Most common search queries
+        vizConfig:
+          group: table
+          kind: VizConfig
+          spec:
+            fieldConfig:
+              defaults:
+                custom:
+                  align: auto
+                  cellOptions:
+                    type: auto
+                  footer:
+                    reducers: []
+                  inspect: false
+                thresholds:
+                  mode: absolute
+                  steps:
+                    - color: green
+                      value: 0
+                    - color: red
+                      value: 80
+              overrides: []
+            options:
+              cellHeight: sm
+              showHeader: true
+              showRowNumbers: false
+              zebraStriping: false
+          version: 13.4.0-44730370174
+    panel-7:
+      kind: Panel
+      spec:
+        data:
+          kind: QueryGroup
+          spec:
+            queries:
+              - kind: PanelQuery
+                spec:
+                  hidden: false
+                  query:
+                    datasource:
+                      name: grafanacloud-logs
+                    group: loki
+                    kind: DataQuery
+                    spec:
+                      direction: backward
+                      editorMode: code
+                      expr: sum by (ip, uri) (count_over_time({filename="/var/log/nginx/interactions.jsonl"} | json | __error__="" | ip!="" [$__range]))
+                      format: table
+                      queryType: instant
+                    version: v0
+                  refId: B
+            queryOptions: {}
+            transformations:
+              - group: joinByField
+                kind: Transformation
+                spec:
+                  options:
+                    byField: ip
+                    mode: outerTabular
+              - group: organize
+                kind: Transformation
+                spec:
+                  options:
+                    excludeByName:
+                      Time: true
+                      Time 1: true
+                      Time 2: true
+                    renameByName:
+                      'Value #B': Requests
+                      ip: IP
+                      uri: Endpoint
+              - group: sortBy
+                kind: Transformation
+                spec:
+                  options:
+                    sort:
+                      - desc: true
+                        field: Requests
+        description: ''
+        id: 7
+        links: []
+        title: Frequent guests and their destinations
+        vizConfig:
+          group: table
+          kind: VizConfig
+          spec:
+            fieldConfig:
+              defaults:
+                custom:
+                  align: auto
+                  cellOptions:
+                    type: auto
+                  footer:
+                    reducers: []
+                  inspect: false
+                thresholds:
+                  mode: absolute
+                  steps:
+                    - color: green
+                      value: 0
+                    - color: red
+                      value: 80
+              overrides: []
+            options:
+              cellHeight: sm
+              showHeader: true
+              showRowNumbers: false
+              zebraStriping: false
+          version: 13.4.0-44730370174
+  layout:
+    kind: RowsLayout
+    spec:
+      rows:
+        - kind: RowsLayoutRow
+          spec:
+            collapse: false
+            layout:
+              kind: AutoGridLayout
+              spec:
+                columnWidthMode: narrow
+                items:
+                  - kind: AutoGridLayoutItem
+                    spec:
+                      element:
+                        kind: ElementReference
+                        name: panel-1
+                  - kind: AutoGridLayoutItem
+                    spec:
+                      element:
+                        kind: ElementReference
+                        name: panel-2
+                maxColumnCount: 3
+                rowHeightMode: short
+            title: Overview
+        - kind: RowsLayoutRow
+          spec:
+            collapse: false
+            layout:
+              kind: AutoGridLayout
+              spec:
+                columnWidthMode: standard
+                items:
+                  - kind: AutoGridLayoutItem
+                    spec:
+                      element:
+                        kind: ElementReference
+                        name: panel-6
+                maxColumnCount: 3
+                rowHeightMode: standard
+            title: Queries
+        - kind: RowsLayoutRow
+          spec:
+            collapse: false
+            layout:
+              kind: AutoGridLayout
+              spec:
+                columnWidthMode: standard
+                items:
+                  - kind: AutoGridLayoutItem
+                    spec:
+                      element:
+                        kind: ElementReference
+                        name: panel-4
+                  - kind: AutoGridLayoutItem
+                    spec:
+                      element:
+                        kind: ElementReference
+                        name: panel-5
+                maxColumnCount: 3
+                rowHeightMode: standard
+            title: Traffic
+        - kind: RowsLayoutRow
+          spec:
+            collapse: false
+            layout:
+              kind: AutoGridLayout
+              spec:
+                columnWidthMode: standard
+                items:
+                  - kind: AutoGridLayoutItem
+                    spec:
+                      element:
+                        kind: ElementReference
+                        name: panel-7
+                maxColumnCount: 3
+                rowHeightMode: standard
+            title: Sessions
+  links: []
+  liveNow: false
+  preferences:
+    layout:
+      kind: AutoGridLayout
+      spec:
+        columnWidthMode: standard
+        items: []
+        maxColumnCount: 3
+        rowHeightMode: standard
+  preload: false
+  tags:
+    - nginx
+    - loki
+    - logs
+  timeSettings:
+    autoRefresh: 5m
+    autoRefreshIntervals:
+      - 5s
+      - 10s
+      - 30s
+      - 1m
+      - 5m
+      - 15m
+      - 30m
+      - 1h
+      - 2h
+      - 1d
+    fiscalYearStartMonth: 0
+    from: now-6h
+    hideTimepicker: false
+    timezone: browser
+    to: now
+  title: Nginx Interactions Log Overview
+  variables: []

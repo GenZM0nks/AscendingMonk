@@ -5,12 +5,17 @@
 .idea
 hooks
 
-# Local databases and secrets
-*.db
-*.db-shm
-*.db-wal
-.env
-.env.*
+# Local databases and related files
+**/*.db
+**/*.db-*
+**/*.sqlite
+**/*.sqlite-*
+**/*.sqlite3
+**/*.sqlite3-*
+
+# Environment files and secrets
+**/.env
+**/.env.*
 
 # Local build artifacts
 ascendingmonk
@@ -23,3 +28,8 @@ ascendingmonk
 # Generated OpenAPI specifications
 docs/swagger.yaml
 docs/swagger.json
+
+# Playwright
+node_modules/
+test/e2e/
+config/playwright

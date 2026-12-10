@@ -1,0 +1,20 @@
+---
+services:
+  ascendingmonk:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ascendingmonk:local
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: ${POSTGRES_DB:?Required}
+      PGUSER: ${APP_DB_USER:?Required}
+      PGPASSWORD: ${APP_DB_PASSWORD:?Required}
+      PGSSLMODE: disable
+      COOKIE_SECURE: "false"
+    ports:
+      - "127.0.0.1:8081:8080"

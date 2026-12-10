@@ -36,9 +36,9 @@ func Authorize(request *http.Request) error {
 	}
 
 	// Get session data
-	sessionSQLRow := database.QueryRow("SELECT session_value, csrf_value, created_at, user_id FROM session_tokens WHERE session_value = ?", sessionToken.Value)
+	sessionSQLRow := database.QueryRow("SELECT session_value, csrf_value, created_at, user_id FROM session_tokens WHERE session_value = $1", sessionToken.Value)
 	var session sessionData
-	// The SQLite driver decodes TIMESTAMP columns into time.Time values.
+	// The PostgreSQL driver decodes TIMESTAMPTZ columns into time.Time values.
 	missingSessionError := sessionSQLRow.Scan(&session.sessionValue, &session.csrfValue, &session.createdAt, &session.id)
 	if missingSessionError != nil {
 		return missingSessionError
@@ -46,7 +46,7 @@ func Authorize(request *http.Request) error {
 
 	// Check if session is expired
 	if time.Now().After(session.createdAt.Add(2 * time.Hour)) {
-		_, databaseError := database.Execute("DELETE FROM session_tokens WHERE session_value = ?", session.sessionValue)
+		_, databaseError := database.Execute("DELETE FROM session_tokens WHERE session_value = $1", session.sessionValue)
 		if databaseError != nil {
 			return databaseError
 		}
@@ -54,7 +54,7 @@ func Authorize(request *http.Request) error {
 	}
 
 	// Get user data
-	userSQLRow := database.QueryRow("SELECT username, password FROM users WHERE id = ?", session.id)
+	userSQLRow := database.QueryRow("SELECT username, password FROM users WHERE id = $1", session.id)
 	var foundUsername string
 	var foundPassword string
 	missingUserError := userSQLRow.Scan(&foundUsername, &foundPassword)
@@ -90,10 +90,10 @@ func RegisterSession(responseWriter http.ResponseWriter, userID uint64) error {
 
 		// Tokens are randomly generated, the liklyhood of two identical is slim to none. Nonetheless. If two identical tokens happen to be generated, the database with send back an error (for not upholding the UNIQUE CONSTRAINT), This will cause the program to enter the statement below and crash the system, instead of the intented do-while loop for generating a new token.
 		_, databaseError := database.Execute(
-			"INSERT INTO session_tokens (session_value, csrf_value, created_at, user_id) VALUES (?, ?, ?, ?)",
+			"INSERT INTO session_tokens (session_value, csrf_value, created_at, user_id) VALUES ($1, $2, $3, $4)",
 			sessionToken,
 			csrfToken,
-			time.Now(),
+			time.Now().UTC(),
 			userID,
 		)
 
@@ -136,7 +136,7 @@ func RegisterSession(responseWriter http.ResponseWriter, userID uint64) error {
 func DropSession(requestPointer *http.Request, responseWriter http.ResponseWriter) {
 	token, err := requestPointer.Cookie("session_token") // Currently ignores if there's no token
 	if err == nil {
-		database.Execute("DELETE FROM session_tokens WHERE session_value = ?", token.Value)
+		database.Execute("DELETE FROM session_tokens WHERE session_value = $1", token.Value)
 		http.SetCookie(responseWriter, &http.Cookie{
 			Name:     "session_token",
 			Value:    "",

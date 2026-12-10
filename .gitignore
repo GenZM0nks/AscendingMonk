@@ -24,8 +24,13 @@ profile.cov
 go.work
 go.work.sum
 
-# env file
+# Environment files and local secrets
 .env
+.env.*
+
+# Environment configuration examples
+!.env.example
+!.env.*.example
 
 # Editor/IDE
 # .idea/
@@ -41,3 +46,11 @@ go.work.sum
 
 # Local Docker image archives
 ascendingmonk-test-image.tar
+
+# Playwright
+node_modules/
+test-results/
+playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/

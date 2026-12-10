@@ -1,0 +1,95 @@
+name: CI Playwright smoke tests
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  playwright-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      BASE_URL: http://127.0.0.1:8082
+      TEST_USERNAME: ci-smoke-user
+      TEST_EMAIL: ci-smoke-user@example.invalid
+      TEST_PASSWORD: aA!4bH_j
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Create test database configuration
+        run: |
+          admin_password="$(openssl rand -hex 24)"
+          test_password="$(openssl rand -hex 24)"
+
+          echo "::add-mask::$admin_password"
+          echo "::add-mask::$test_password"
+
+          umask 077
+
+          printf 'TEST_POSTGRES_ADMIN_PASSWORD=%s\nTEST_POSTGRES_PASSWORD=%s\n' \
+            "$admin_password" "$test_password" > .env.test
+
+      - name: Prepare E2E database and application
+        run: bash scripts/provision-e2e-test.sh
+
+      - name: Register fake user
+        run: |
+          ready=false
+          for _ in {1..30}; do
+            if curl --silent --fail "$BASE_URL/" >/dev/null; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != true ]; then
+            echo "Application did not become ready"
+            exit 1
+          fi
+
+          curl --silent --show-error --fail-with-body \
+          --retry 5 \
+          --retry-delay 1 \
+          --retry-max-time 30 \
+          --request POST "$BASE_URL/api/register" \
+          --data-urlencode "username=$TEST_USERNAME" \
+          --data-urlencode "email=$TEST_EMAIL" \
+          --data-urlencode "password=$TEST_PASSWORD"
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: config/playwright/package-lock.json
+
+      - name: Install Playwright
+        working-directory: config/playwright
+        run: |
+          npm ci
+          npx playwright install --with-deps
+
+      - name: Expose dependencies to tests
+        run: ln -s config/playwright/node_modules node_modules
+
+      - name: Run Playwright
+        run: npx --no-install playwright test --config=config/playwright/playwright.ci.config.ts
+
+      - name: Clean up
+        if: always()
+        run: |
+          if [ -f .env.test ]; then
+            docker compose --env-file .env.test \
+              -f compose.test.yaml \
+              -f compose.e2e.yaml \
+              down --volumes --remove-orphans
+
+            rm -f .env.test
+          fi

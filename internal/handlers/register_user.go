@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"database/sql"
+	"time"
 
 	"github.com/GenZM0nks/AscendingMonk/internal/database"
 	"golang.org/x/crypto/bcrypt"
@@ -12,12 +13,7 @@ import (
 // Validation problems are returned as []ValidationError.
 // Unexpected problems, such as database or hashing failures,
 // are returned as error
-func registerUser(
-	username string,
-	email string,
-	password string,
-	password2 string,
-) (uint64, []ValidationError, error) {
+func registerUser(username, email, password, password2 string) (uint64, []ValidationError, error) {
 	validationErrors := []ValidationError{}
 
 	// Check required fields.
@@ -63,7 +59,7 @@ func registerUser(
 	var existingUsername string
 
 	usernameRow := database.QueryRow(
-		"SELECT username FROM users WHERE username = ?",
+		"SELECT username FROM users WHERE username = $1",
 		username,
 	)
 
@@ -85,7 +81,7 @@ func registerUser(
 	var existingEmail string
 
 	emailRow := database.QueryRow(
-		"SELECT email FROM users WHERE email = ?",
+		"SELECT email FROM users WHERE email = $1",
 		email,
 	)
 
@@ -117,22 +113,21 @@ func registerUser(
 		return 0, nil, hashError
 	}
 
-	result, databaseError := database.Execute(
-		"INSERT INTO users (username, email, password) VALUES (?, ?, ?)",
+	var userID uint64
+
+	databaseError := database.QueryRow(
+		`INSERT INTO users (username, email, password, created_at)
+	 VALUES ($1, $2, $3, $4)
+	 RETURNING id`,
 		username,
 		email,
 		string(passwordHash),
-	)
+		time.Now().UTC(),
+	).Scan(&userID)
 
 	if databaseError != nil {
 		return 0, nil, databaseError
 	}
 
-	resultID, lastInsertIDError := result.LastInsertId()
-
-	if lastInsertIDError != nil {
-		return 0, nil, lastInsertIDError
-	}
-
-	return uint64(resultID), nil, nil
+	return userID, nil, nil
 }
