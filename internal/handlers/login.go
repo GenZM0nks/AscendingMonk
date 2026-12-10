@@ -45,7 +45,7 @@ func ServeLoginPage(responseWriter http.ResponseWriter, requestPointer *http.Req
 // Login Handles login requests
 //
 // @Summary Show login.html
-// @Description Accepts a username and password, and compares them to the sqlite database.
+// @Description Validates a username and password against stored user credentials.
 // @Produce json
 // @Success 200
 // @Failure 422 {string} string "error"
@@ -170,7 +170,7 @@ func loginUser(loginRequest LoginRequest) (*UserData, []ValidationError, error) 
 		return nil, validationErrors, nil
 	}
 
-	sqlRowPointer := database.QueryRow("SELECT id, username, password, created_at FROM users WHERE username = ?", loginRequest.Username)
+	sqlRowPointer := database.QueryRow("SELECT id, username, password, created_at FROM users WHERE username = $1", loginRequest.Username)
 	foundUser := &UserData{}
 	loginError := sqlRowPointer.Scan(&foundUser.id, &foundUser.Username, &foundUser.Password, &foundUser.CreatedAt)
 	if loginError != nil && loginError != sql.ErrNoRows {

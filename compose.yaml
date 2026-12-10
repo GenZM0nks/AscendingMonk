@@ -1,16 +1,21 @@
+---
 services:
   ascendingmonk:
     build:
       context: .
       dockerfile: Dockerfile
     image: ascendingmonk:local
+    depends_on:
+      postgres:
+        condition: service_healthy
     environment:
-      DB_PATH: /data/ascendingmonk.db
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: ${POSTGRES_DB:?Required}
+      PGUSER: ${APP_DB_USER:?Required}
+      PGPASSWORD: ${APP_DB_PASSWORD:?Required}
+      PGSSLMODE: disable
       COOKIE_SECURE: "false"
-    volumes:
-      - type: bind
-        source: ../local_monk_db
-        target: /data
     expose:
       - "8080"
 
@@ -20,9 +25,6 @@ services:
       dockerfile: Dockerfile
     image: ascendingmonk-nginx:local
     ports:
-      - "8080:80"
+      - "127.0.0.1:8080:80"
     depends_on:
       - ascendingmonk
-
-volumes:
-  ascendingmonk-local-data:
