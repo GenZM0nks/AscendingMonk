@@ -1,21 +1,23 @@
+---
+name: ascendingmonk-ghcr
 
 services:
   ascendingmonk:
-    user: "995:994"
-    image: ghcr.io/genzm0nks/ascendingmonk:sha-${IMAGE_SHA:?IMAGE_SHA must be set}
-    environment:
-      DB_PATH: /data/ascendingmonk.db
-      COOKIE_SECURE: "false"
-    volumes:
-      - type: bind
-        source: ../local_monk_db
-        target: /data
-    expose:
-      - "8080"
-
-  nginx:
-    image: ghcr.io/genzm0nks/ascendingmonk-nginx:sha-${IMAGE_SHA:?IMAGE_SHA must be set}
-    ports:
-      - "127.0.0.1:18081:80"
+    image: ghcr.io/genzm0nks/ascendingmonk-postgres:sha-${IMAGE_SHA:?IMAGE_SHA must be set}
     depends_on:
-      - ascendingmonk
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: ${POSTGRES_DB:?Required}
+      PGUSER: ${APP_DB_USER:?Required}
+      PGPASSWORD: ${APP_DB_PASSWORD:?Required}
+      PGSSLMODE: disable
+      COOKIE_SECURE: "false"
+    ports:
+      - "127.0.0.1:18081:8080"
+
+  importer:
+    build: !reset null
+    image: ghcr.io/genzm0nks/ascendingmonk-postgres-importer:sha-${IMAGE_SHA:?IMAGE_SHA must be set}

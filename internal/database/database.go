@@ -1,39 +1,79 @@
 package database
 
 import (
+	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"net"
+	"time"
 
-	_ "github.com/mattn/go-sqlite3" // Empty import since we won't use it directly. The string in sql.Open makes Go runtime select our driver.
+	"github.com/jackc/pgx/v5/pgconn"
+
+	// Register the PostgreSQL driver with database/sql.
+	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 var database *sql.DB // Remove this global and refactor if / when we build a service layer
 
-// Connect initializes a database connection and sets `database` equal to its handle on success.
-// On failure, print errors with details.
-// This method expects the environment variable `DB_PATH` when starting the app
-// DB_PATH="test-database-name.(sqlite|db)" go run ./cmd/main
-// Fx "test-database-2.db"
-func Connect(dbPath string) (databaseError error) {
-
-	if dbPath == "" {
-		return fmt.Errorf("DB_PATH is not set")
+// Connect initializes the PostgreSQL connection using
+// PostgreSQL environment variables.
+func Connect() error {
+	db, err := sql.Open("pgx", "")
+	if err != nil {
+		return fmt.Errorf("failed to initialize PostgreSQL connection")
 	}
 
-	database, databaseError = sql.Open("sqlite3", dbPath)
+	ctx, cancel := context.WithTimeout(
+		context.Background(),
+		10*time.Second,
+	)
+	defer cancel()
 
-	if databaseError != nil {
-		return fmt.Errorf("Failed to open database: %w", databaseError)
+	if pingErr := db.PingContext(ctx); pingErr != nil {
+		connectionErr := classifyConnectionError(pingErr)
+
+		if db.Close() != nil {
+			return errors.Join(
+				connectionErr,
+				errors.New("failed to close database handle"),
+			)
+		}
+
+		return connectionErr
 	}
 
-	databaseError = database.Ping()
-	if databaseError != nil {
-		database.Close()
-		database = nil
-		return fmt.Errorf("Failed to ping database: %w", databaseError)
-	}
+	database = db
 
 	return nil
+}
+
+// classifyConnectionError returns a safe diagnostic without exposing
+// the underlying connection error or sensitive connection details.
+func classifyConnectionError(err error) error {
+	var pgErr *pgconn.PgError
+
+	if errors.As(err, &pgErr) {
+		switch pgErr.Code {
+		case "28P01":
+			return errors.New("PostgreSQL password authentication failed")
+		case "28000":
+			return errors.New("PostgreSQL authorization failed")
+		case "3D000":
+			return errors.New("PostgreSQL database does not exist")
+		}
+	}
+
+	if errors.Is(err, context.DeadlineExceeded) {
+		return errors.New("PostgreSQL connection timed out")
+	}
+
+	var netErr net.Error
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		return errors.New("PostgreSQL connection timed out")
+	}
+
+	return errors.New("failed to connect to PostgreSQL")
 }
 
 // Close closes the database connection if `database` is initialized,

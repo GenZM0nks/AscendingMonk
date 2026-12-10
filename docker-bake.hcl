@@ -1,5 +1,5 @@
 group "default" {
-  targets = ["ascendingmonk", "nginx", "playwright"]
+  targets = ["ascendingmonk", "nginx", "playwright", "importer"]
 }
 
 target "ascendingmonk" {
@@ -23,4 +23,10 @@ target "playwright" {
 
   dockerfile = "Dockerfile"
   tags = ["ascendingmonk-playwright:local"]
+}
+
+target "importer" {
+  context    = "."
+  dockerfile = "cmd/sqlite-to-postgres/Dockerfile"
+  tags       = ["ascendingmonk-importer:local"]
 }

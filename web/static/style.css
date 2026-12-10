@@ -91,7 +91,7 @@ button {
 
 button:active {
     background-color: #e0e0e0;
-    box-shadow: inset 0 3px 5px rgba(0, 0, 0, 0.125);
+    box-shadow: inset 0 3px 5px rgba(0 0 0 / 12.5%);
 }
 
 .search-result-description {
@@ -101,6 +101,7 @@ button:active {
            line-clamp: 3; 
    -webkit-box-orient: vertical;
 }
+
 .weather-forecast {
   display: flex;
   gap: 1rem;

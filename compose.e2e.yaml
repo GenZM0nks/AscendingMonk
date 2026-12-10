@@ -1,0 +1,20 @@
+---
+services:
+  ascendingmonk-e2e:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ascendingmonk:e2e
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres-test
+      PGPORT: "5432"
+      PGDATABASE: ascendingmonk_e2e_test
+      PGUSER: ascendingmonk_test
+      PGPASSWORD: ${TEST_POSTGRES_PASSWORD:?Required}
+      PGSSLMODE: disable
+      COOKIE_SECURE: "false"
+    ports:
+      - "127.0.0.1:8082:8080"

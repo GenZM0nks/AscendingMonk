@@ -1,4 +1,5 @@
 # Choices
+
 | Date (DD/MM/YYYY) | Description of choice                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Reason for choice                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | How was this decided?                                                                                                                         |
 |-------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------|
 | 04/09/2026        | We've chosen Go as our programming language.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Go contains everything we expect we will need in its standard library, a template engine, an easy way to set up a server, integration with many database providers.                                                                                                                                                                                                                                                                                                                                  | Majority voting in the planning channel in our Teams team.                                                                                    |
@@ -7,11 +8,10 @@
 | 08/09/2026        | We use the English language everywhere, except in private communication.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Code tends to be written in English, we are to work internationally later and English allows as many people as possible to understand our code (we don't speak Spanish or Mandarin).                                                                                                                                                                                                                                                                                                                 | Plenary discussion (in person).                                                                                                               |
 | 08/09/2026        | Documentation is stored in the `docs` folder at the root of our repository. This folder contains a `research` subfolder used for knowledge sharing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Having a single source of truth makes the work easier, since you do not have to search for information in many different places or edit ten files every time you want to make a change. Keeping it in our repository makes it visible, which is part of Collaboration and Communication, a core value of DevOps.                                                                                                                                                                                     | Plenary discussion (in person).                                                                                                               |
 | 08/09/2026        | Pull Requests (PRs) follow the following format: </p><ul><li>What does this pull request do?</li><li>What is being changed?</li><li>Why make this change/addition?</li><li>Fixes # (issue)</li><li>UI changes, if any<ul><li>Before:</li><li>After:</li></ul></li><li>Checklist before merging<ul><li><input type="checkbox" disabled> Does the code compile into a binary?</li><li><input type="checkbox" disabled> Does the code run?</li><li><input type="checkbox" disabled> Does the feature have a test?</li><li><input type="checkbox" disabled> Do all tests pass?</li><li><input type="checkbox" disabled> Does the code follow our coding conventions and use the linter?</li><li><input type="checkbox" disabled> Has the OpenAPI specification been updated if it was changed?</li></ul></li></ul> | We want a consistent format for PRs so that the review process can be formalized further by measuring the effectiveness of the procedure. We also want to be able to enforce rules that cannot be automated and remind contributors to test the code locally first, so that this becomes habitual.                                                                                                                                                                                                   | Plenary discussion following brainstorming, during which each group member proposed an idea, followed by synthesis (in person and digitally). |
-| 08/09/2026        | At least one other person than the one requesting must review a PR. You may merge your own branch after a successfully completed review. A reviewer should do the following: <ol><li>Read the description, related issue, and high-level diff.<ol><li>What problem is being solved?</li><li>Is the approach appropriate (too slow/uses too much memory/bandwidth)?</li><li>Does the implementation match the requirements?</li><li>Are important edge cases or affected components missing?</li></ol></li><li>Review correctness<ol><li>Correct behavior on normal and exceptional paths</li><li>Boundary conditions and invalid input (nil, messed up structs, ...)</li><li>Error handling (is it centralized appropriately, are all potential error states covered?)</li><li>Data validation (input from forms and the like)</li><li>Database transactions (are transactions used when appropriate?)</li></ol></li><li>Review Maintainability<ol><li>Does the code conventions linter warn on their code?</li><li>Is the code understandable?</li><li>Are names precise and fitting?</li><li>Is the design consistent with the existing system?</li><li>Is complexity justified? Can anything be simplified?</li><li>Is duplication avoided without creating unnecessary abstraction?</li><li>Are comments explaining intent rather than restating the code? (if so, good)</li><li>Will another developer be able to modify this safely later?</li></ol></li><li>Review Tests<ol><li>Cover the primary behavior</li><li>Cover failure and edge cases</li><li>Are readable and deterministic</li><li>Tests behavior rather than implementation details (uses mocking in unit tests, for example)</li><li>Would fail if the feature were broken</li></ol></li></ol> | We want external verification of code to heighten quality. Peer review is a great way to get there in concert with the automated methods we will employ. | Plenary discussion (in person). | We use the library `swaggo` for semi-automatic OpenAPI spec generation from source code.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | We don't want to manually update diagrams in line with the single source of truth argument we applied to the `docs` folder.                                                                                                                                                                                                                                                                                                                                                                          | Individual research, plenary discussion (in person).                                                                                          |
+| 08/09/2026        | At least one other person than the one requesting must review a PR. You may merge your own branch after a successfully completed review. A reviewer should do the following: <ol><li>Read the description, related issue, and high-level diff.<ol><li>What problem is being solved?</li><li>Is the approach appropriate (too slow/uses too much memory/bandwidth)?</li><li>Does the implementation match the requirements?</li><li>Are important edge cases or affected components missing?</li></ol></li><li>Review correctness<ol><li>Correct behavior on normal and exceptional paths</li><li>Boundary conditions and invalid input (nil, messed up structs, ...)</li><li>Error handling (is it centralized appropriately, are all potential error states covered?)</li><li>Data validation (input from forms and the like)</li><li>Database transactions (are transactions used when appropriate?)</li></ol></li><li>Review Maintainability<ol><li>Does the code conventions linter warn on their code?</li><li>Is the code understandable?</li><li>Are names precise and fitting?</li><li>Is the design consistent with the existing system?</li><li>Is complexity justified? Can anything be simplified?</li><li>Is duplication avoided without creating unnecessary abstraction?</li><li>Are comments explaining intent rather than restating the code? (if so, good)</li><li>Will another developer be able to modify this safely later?</li></ol></li><li>Review Tests<ol><li>Cover the primary behavior</li><li>Cover failure and edge cases</li><li>Are readable and deterministic</li><li>Tests behavior rather than implementation details (uses mocking in unit tests, for example)</li><li>Would fail if the feature were broken</li></ol></li></ol> | We want external verification of code to heighten quality. Peer review is a great way to get there in concert with the automated methods we will employ. | Plenary discussion (in person).|
+| 08/09/2026        | We use the library `swaggo` for semi-automatic OpenAPI spec generation from source code.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | We don't want to manually update diagrams in line with the single source of truth argument we applied to the `docs` folder.                                                                                                                                                                                                                                                                                                                                                                          | Individual research, plenary discussion (in person).                                                                                          |
 | 08/09/2026        | We communicate privately in Teams, otherwise through GitHub, where we share work.  We check Teams twice per day, morning and midday, every day, except on weekends (unless we become extremely busy).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | We need to communicate asynchronously outside office hours, both to structure work and have less formal conversations.                                                                                                                                                                                                                                                                                                                                                                               | Plenary discussion (in person).                                                                                                               |
 | 08/09/2026        | <ul><li>Large decisions are made through at least plenary discussion. Large decisions are decisions which direct future work like architectural decisions, code conventions, templates. Large decisions affect <em>all</em> team members. Full agreement is required.</li><li>Medium decisions may be made between two or three team members. Medium decisions relate to tasks which affect multiple, but not all people. Full agreement between those involved is required.</li><li>Small decisions may be made on one's own. Small decisions include refactoring in files, creating new ones others are not to touch at the same time.</li></ul> | We need clear thresholds for making appropriate decisions to minimize negative effects on others, and to strengthen the rationale behind large, consequential decisions. | Plenary discussion (in person).                                                                                                               |
-
-
 
 ## 17/09/2026
 
@@ -22,6 +22,7 @@ We deployed AscendingMonk directly to our Azure VM running AlmaLinux 9.8
 The current deployment is intentionally simple.
 
 The current setup is:
+
 * The source code is kept in our public GitHub repository.
 * The repository is cloned to the VM using HTTPS.
 * GitHub SSH authentication is not configured on the VM because the repository is public and therefore does not require credentials for cloning or pulling.
@@ -38,7 +39,7 @@ The current setup is:
 * `firewalld` was installed and enabled on the AlmaLinux VM as a host-level firewall.
 * The public firewalld zone allows SSH and TCP port 8080. The default `dhcpv6-client` service was left enabled, while the unused Cockpit service was removed.
 * SELinux remains enabled in `Enforcing` mode.
-* The application currently uses HTTP - not yet HTTPS. 
+* The application currently uses HTTP - not yet HTTPS.
 
 The relevant deployment layout is currently:
 
@@ -103,7 +104,7 @@ VM
 
 ### Reason for choice
 
-The deployment was deliberately kept simple because this is an early deployment exercise. 
+The deployment was deliberately kept simple because this is an early deployment exercise.
 
 We chose to build a binary instead of using `go run` because the Go compiler is needed during deployment, but not while the application is running. This separates building the application from running it.
 
@@ -1029,7 +1030,6 @@ No API key                      Authenticated commercial provider
 
 The alternatives are not necessarily worse. Some would become preferable if the requirements changed. The important part of the decision is therefore not only **what we selected**, but **why that level of complexity matched the current problem** and what conditions would cause us to revisit it.
   
-
 ## 28/09/2026
 ### Description of choice
 Decided to install the following tools for software quality analysis  
@@ -1037,6 +1037,7 @@ Decided to install the following tools for software quality analysis
 #### SonarQube with SonarQube Cloud  
   
 SonarQube is integrated with our GitHub repositories, so most of the time you can see the relevant results directly in GitHub.
+
 - Pull Requests: SonarQube automatically analyzes PRs. The PR will show the SonarQube Quality Gate result and any issues found in the changed code.
 - Quality Gate: This is the overall pass/fail check for the PR. If the gate fails, check the SonarQube results to see what needs attention.
 - Full reports: For a detailed overview—issues, security hotspots, coverage, duplication, maintainability, etc.—follow the SonarQube link from the PR or log in to SonarQube Cloud with your GitHub account and open the project.
@@ -1044,6 +1045,7 @@ SonarQube is integrated with our GitHub repositories, so most of the time you ca
 #### Qlty (Code Climate)
   
 Qlty is integrated with our GitHub repositories, so most feedback will appear directly as part of our normal GitHub workflow.
+
 - Pull Requests: Qlty automatically analyzes PRs and reports code-quality issues and other relevant results directly in GitHub.
 - Checks: Look at the PR's Checks section to see whether the Qlty analysis passed and whether anything needs attention before merging.
 - Full reports: For more detailed results and project-wide information, follow the Qlty link from GitHub or log in to Qlty with your GitHub account and open the project.
@@ -1051,6 +1053,7 @@ Qlty is integrated with our GitHub repositories, so most feedback will appear di
 #### Code Rabbit
   
 CodeRabbit is integrated with our GitHub repositories and acts as an additional reviewer of pull requests.
+
 - Pull Requests: CodeRabbit automatically reviews new PRs and comments directly in GitHub with potential bugs, security concerns, edge cases, and maintainability issues.
 - Review feedback: Check CodeRabbit's comments alongside the normal human review. Its suggestions are advisory—not automatically something that must be changed.
 - Follow-up changes: CodeRabbit can review updates to a PR as new commits are pushed.
@@ -1059,6 +1062,7 @@ CodeRabbit is integrated with our GitHub repositories and acts as an additional 
 #### DeepSource
   
 DeepSource is integrated with our GitHub repositories and automatically analyzes code changes for quality, security, and reliability issues.
+
 - Pull Requests: DeepSource analyzes new PRs and reports its results directly in GitHub.
 - Checks: Look at the PR's Checks section to see whether the DeepSource analysis passes and what issues were found.
 - Issues: DeepSource can identify bugs, security problems, anti-patterns, and other code-quality issues.
@@ -1078,9 +1082,10 @@ To install all of the mentioned tools was a decision made by Janus alone, with t
 We've "chosen" GitHub flow as a branching strategy. The development workflow we employ can be summarized by create branch -> make changes -> create a PR with the changes -> pass review and automated checks -> delete branch -> repeat. Our commit strategy is to commit after the smallest possible unit of complete work to maximize the chances of successfully rolling back changes.
   
 ### Reason for choice
-The strategy wasn't debated too heavily in advance of its use, but rather emerged, inspired by previous experiences and the nature of this course's requirements. We (at minimum Freja, Frederik, Max-Emil) have tried trunk-based development, Git flow, GitHub flow and GitLab flow during last semester's systems development course. Trunk-based development was implicitly ruled out due to inherent scalability issues -- four people trying to commit work to one branch is almost always annoying in terms of merge conflicts, and doesn't fit our asynchronous, parallel workflow resulting from different schedules and a desire for high utilization -- at least according to last semester's teaching, which stated that trunk based development was best done through pair programming, committing work directly to `main`. Apparently, this isn't a problem, provided one uses the scaled variant (https://trunkbaseddevelopment.com/trunk1c.png), which looks an awful lot like GitHub flow. I was not aware of this before writing this section. Even if I was, I'd call it GitHub flow. We had a lot of experience with GitHub flow, and it fit our workflow and team size perfectly. It has yet to disappoint. GitLab flow was also a good candidate, promoting small frequent commits, short-lived branches, review of merges and CI/CD which we knew we'd need, and have used, but we have yet to run into the need for separate `production` and `main` or `release` and `staging` branches.
+The strategy wasn't debated too heavily in advance of its use, but rather emerged, inspired by previous experiences and the nature of this course's requirements. We (at minimum Freja, Frederik, Max-Emil) have tried trunk-based development, Git flow, GitHub flow and GitLab flow during last semester's systems development course. Trunk-based development was implicitly ruled out due to inherent scalability issues -- four people trying to commit work to one branch is almost always annoying in terms of merge conflicts, and doesn't fit our asynchronous, parallel workflow resulting from different schedules and a desire for high utilization -- at least according to last semester's teaching, which stated that trunk based development was best done through pair programming, committing work directly to `main`. Apparently, this isn't a problem, provided one uses the scaled variant ([https://trunkbaseddevelopment.com/trunk1c.png]), which looks an awful lot like GitHub flow. I was not aware of this before writing this section. Even if I was, I'd call it GitHub flow. We had a lot of experience with GitHub flow, and it fit our workflow and team size perfectly. It has yet to disappoint. GitLab flow was also a good candidate, promoting small frequent commits, short-lived branches, review of merges and CI/CD which we knew we'd need, and have used, but we have yet to run into the need for separate `production` and `main` or `release` and `staging` branches.
 
 Among the potential drawbacks of our strategy are:
+
 - Using releases through GitHub based on `main` tie our work to the platform whereas GitLab would allow more independent release scheduling and continuous work on multiple releases. A non-issue since we use GitHub and ship mostly the most recent version of one product, but potentially relevant in future professional work.
 - There is a potential for frequent merge conflicts. We've corrected for this through thorough planning, separating independent tasks and using short-lived branches with small changesets. As such, we've only experienced merge conflicts on one instance of duplicate work, and the autogenerated OpenAPI specification.
 
@@ -1118,10 +1123,12 @@ Plenary discussion online through a draft PR on GitHub. This document will refle
 Added two rulesets for branches. One set applies to `main`, the other applies to the all other branches.
 
 **`main`:**
+
 * Added rule blocking force pushes to `main`.
 * Added rule forbidding deletion of `main`.
 
 **Others:**
+
 * Added rule requiring pull requests (PR) before merging.
 * Added rule requiring review of PRs.
   * Required at least one approval before allowing a merge.
@@ -1193,7 +1200,7 @@ The VM stores its production Compose configuration and deployment script under `
 - `ascendingmonk`: the Go application, running as UID/GID `995:994`, with `DB_PATH=/data/ascendingmonk_with_orig.db` and the existing `/var/lib/ascendingmonk/` directory bind-mounted at `/data`.
 - `nginx`: a reverse proxy that exposes host TCP port `8080` and forwards requests to the Go application on the internal Docker network.
 
-The application and Nginx images use the same commit SHA. Both services have Docker restart policies. The Docker daemon is enabled at boot, while the previous native `ascendingmonk` systemd service is disabled and inactive. 
+The application and Nginx images use the same commit SHA. Both services have Docker restart policies. The Docker daemon is enabled at boot, while the previous native `ascendingmonk` systemd service is disabled and inactive.
 
 The deployment script accepts a full 40-character hexadecimal Git SHA. It checks the Compose configuration and a marker indicating that the supervised Docker cutover has been completed, pulls the required images, starts the services without rebuilding on the VM, checks that both containers are running the expected images, and retries an HTTP request to the application on localhost port `8080`. The script does not implement automatic rollback.
 
@@ -1211,7 +1218,7 @@ We chose GitHub Actions because the team already develops through GitHub pull re
 
 #### Build images in CI, not on the production VM
 
-We chose to deploy published images rather than rebuild the Go application on the Azure VM. This reduces differences between the artifact validated by the pipeline and the artifact running in production. 
+We chose to deploy published images rather than rebuild the Go application on the Azure VM. This reduces differences between the artifact validated by the pipeline and the artifact running in production.
 
 Nginx now sits in front of Go while preserving the public port `8080` expected by our existing users and The Simulation. We did not introduce HTTPS, that will be a task for later in the course.
 
@@ -1257,7 +1264,7 @@ One isolated test container exited unexpectedly with code `2` and without useful
 
 We connected an isolated Nginx container to the Go test container through a dedicated Docker network and exposed Nginx only on localhost port `18081`. The homepage and login worked through the proxy, both returning HTTP `200`.
 
-This distinguished successful application startup from successful end-to-end routing through Nginx. 
+This distinguished successful application startup from successful end-to-end routing through Nginx.
 
 #### 5. Investigate SQLite permissions and SELinux
 
@@ -1332,7 +1339,7 @@ We could add alerts for failed workflows, container restarts, and HTTP failures,
 
 The service still uses HTTP on port `8080` to preserve existing behavior. We could later evaluate TLS termination and a standard HTTPS entry point, taking into account the assignment's existing traffic and tests before changing externally visible ports or URLs.
 
-The current implementation deliberately favors a working, verifiable pipeline and a controlled migration over introducing all these features at once. 
+The current implementation deliberately favors a working, verifiable pipeline and a controlled migration over introducing all these features at once.
 
 ## 28/10/2026
 
@@ -1454,6 +1461,7 @@ Forced password resets are mandatory if we are to believe that our users are in 
 We chose to enforce the password reset programatically by creating a new column in the `users` table, `created_at`, which stores the latest date (and time) on which a password reset was formed, or when a user created their account. When such a user tries to login, the login procedure returns an error by comparing created_at with the date of the cyberattack. If the date on which the account's password was modified last is on the day of the attack or before, the user is redirected to a password change page, and an informative message is shown. If not, the user is logged in.
 
 We also implemented password validation for changing passwords with the following rules:
+
 1. A password is at least eight characters long,
 2. and contains at least one numeric digit,
 3. and contains at least one uppercase letter,
@@ -1464,7 +1472,9 @@ We chose this combination to enforce stronger passwords, which are difficult eno
 As a technical side note, the pattern behind the validator is the strategy pattern for maximum flexibility in the future. This might be considered overkill, but it makes future modifications and extensions very easy.
 
 A post-incident report was chosen due to its relatively ubiquitous nature in industry, and also to maximize visibility among group members, who were to review and potentially modify the report with their suggestions. We answered the following questions in it:
+
 1. Describe the attack.
+
     - When did it happen?
     - Who is affected?
     - (if applicable) Who may be behind it?
@@ -1477,7 +1487,6 @@ This was chosen since it matches reports we've seen and gives our customers the 
 Finally, the technical solution with password validation was kept from warning of weak passwords on login and in registration, though that could be implemented relatively easily.
 ### How was this decided?
 Plenary discussion on a draft pull request.
-
 
 ## 09/11/2026
 
@@ -1528,6 +1537,7 @@ We've set up `fail2ban` on our virtual machine.
   
 ### Reason for choice
 Inspecting the ssh security log under `/var/log/secure` revealed constant attempts to ssh into our virtual machine. Fail2ban addresses this by temporarily banning IP-addresses from trying to connect. The amount of time for which people are banned is adjustable. We configured it as follows:
+
 - IPs are banned for an hour
   - One gets a new try after one hour. That is, one has a one hour window to attempt to log in two times before being banned. At the start of the next hour from the first attempt, one gains another try.
 - Localhost is always ignored (also the IPv6 variant of the address space)
@@ -1535,6 +1545,7 @@ Inspecting the ssh security log under `/var/log/secure` revealed constant attemp
 - We verified that our local jail configuration under `/etc/fail2ban/jail.local` was loaded after enabling the `fail2ban` service. In less than one minute, one actor was already jailed. Curiously, no one was banned after that for a long while (>30 min) - maybe the many actors we saw in the ssh logs were really one botnet. We verified that the correct configuration options were used with `sudo fail2ban-client get sshd <jail-config-option>`.
 
 The config:
+
 ```
 [DEFAULT]
 ignoreip = 127.0.0.1/8 ::1
@@ -1559,8 +1570,10 @@ Adding OS scheduled request with Postman CLI as a supplement to the already esta
 
 #### The setup:
 ##### Install & Authenticate Postman CLI:
+
 - Installed via Postman Desktop (Help → Postman CLI and Plugins → Install Postman CLI).
 - Authenticated once using a personal Postman API key (`postman login --with-api-key <PMAK-KEY>`), which caches credentials in the Windows user profile.
+
 ##### Run Command:bash
 `postman collection run <collection-id> -i <folder-or-item-id>`
 
@@ -1569,6 +1582,7 @@ Note: Using the cloud <collection-id> rather than a local JSON export ensures re
 Note: Look at `Avg. Response Time` for pure network + server latency, and `Duration` for total script/collection execution time.
 
 ##### Windows Task Scheduler:
+
 - Program/script: "C:\Users\<Username>\AppData\Local\Microsoft\WindowsApps\postman.exe"
 - Arguments: `collection run <collection-id> -i <folder-or-item-id>`
 - General Settings: Configured with `Run whether user is logged on or not` so it executes silently in the background whenever the machine is awake.
@@ -1593,7 +1607,6 @@ To get accurate European latency metrics without sacrificing 24/7 downtime alert
   * **Quota used:** **0 Monitor Quota** (~2–3 of 10,000 monthly Postman API calls)
   * **Purpose:** Measures realistic European response times (~100–200 ms) without transatlantic delay.
 
- 
 ### How was this decided?
 
 A team member noticed that the reported latency (~1,000 ms) looked abnormally high for a European deployment. The team member shared a few tests and calculations with the team.
@@ -1603,16 +1616,19 @@ That resulted in this solution that was decided by the team member. It was put u
 ## 26/11/2026
 ### Description of choice
 We decided to add Playwright end-to-end tests as smoke tests during deployment. We do so to automatically roll back deployments which fail the Playwright tests. We built a new Docker container to run Playwright in production and we run CI Playwright tests in GitHub's Actions runner. The reason for doing both is that the CI tests verify that which we don't require, but do encourage, locally: to run Playwright tests before pushing work. If this isn't done, we know for sure that production Playwright tests will fail on deployment, which is a waste of time. We thus shift left and fail fast instead. Both Playwright runners run the same two tests on three browsers with the largest market share (Firefox, Chromium, WebKit (used in Safari)):
+
 1. A test to search - This is important since it is the core functionality our users rely on.
 2. A test to login and verify conditional rendering of navigation links - This working fulfills a requirement, but also finds issues with sessions and potentially configuration issues on the VM as discussed in the challenges [entry](https://github.com/GenZM0nks/AscendingMonk/blob/main/docs/choices-and-challenges.md#11112026) with date 11/11/2026. The real solution to this would be not to detach VM state from the repository one, but that is what we have to work with currently.
 
 When brainstorming approaches, a number of design goals were held in mind:
+
 1. Security in storing production test credentials - This isn't really important currently, since users can't perform destructive actions, but is good practice, and would matter a lot more if we were doing this IRL.
 2. Tests which test for symptoms of configuration issues on the production server.
 3. Having high visibility on test status.
 4. Automatic rollback on failing tests.
 
 The above approach achieved all of these, though 3 to a lesser extent than I would have liked.
+
 1. Secrets are registered on GitHub. These are passed by the deployment Action to the VM on `/etc/ascendingmonk/prod-secrets.env` and sourced by `deploy-with-rollback.sh` to make the credentials visible to the Playwright container which runs as part of deployment. The secrets file has very restrictive permissions (owner root with rw access and nothing for other users, groups or `other`). There is an exception to this in that there is a permission for sudo with no password for this particular file, for the user `monkdeploy` (the user used for deployment).
 2. This was achieved through the tests in the file placed in `/test/e2e` in the repository. Tests described in the introduction of this section.
 3. Results are visible in GitHub Actions, but not as much as if we had a separate Action for Playwright tests. You currently have to inspect a couple hundred lines of logs in the runner to see test results. However, if they fail, failure of deployment is immediately visible.
@@ -1626,7 +1642,383 @@ To implement a version of smoke tests to have further checks on deployment, give
 ### How was this decided?
 The design goals described above were mostly decided on individual discretion, but the approaches to tackling them evolved through discussion and experimentation.
 
-# Challenges
+## 01/12/2026
+### Description of choice
+We chose Grafana Cloud’s free tier for monitoring. We use its hosted Loki service to collect and visualize logs from our production VM. Grafana Alloy runs on the VM, tails the relevant log files, tracks which entries have already been sent, and forwards new entries to Grafana Cloud.
+
+Loki is a log-aggregation system that can be used to query and visualize log data. Alloy also supports sending Prometheus metrics, so we can add metrics later if our monitoring needs change.
+
+Alloy runs under its own alloy user. Because our log files have strict permissions, we added an ACL allowing that user to read the interaction log. This permission will also need to be added for any new log sources.
+
+### Reason for choice
+We needed a solution that would ideally be free for a small project, support access for the team, allow others to view the monitoring board, and let us collect logs from the production server without great load on our limited VM.
+
+Grafana Cloud’s free tier met these requirements. At the time we evaluated it, the tier included 50 GB of log storage and supported three users, while we needed only one. Log lines are retained in the cloud for 14 days. Our main search log, which includes response bodies, increased by about 60 MB per 36 hours. At that rate, the free storage was definitely sufficient to last through the exam, provided search volume and response sizes remained roughly stable. Storage needs may increase as the project grows, so we also considered alternatives that would let us upgrade or self-host later.
+
+Alloy was a good fit for our production VM because it is relatively lightweight. It handles log tailing and position tracking for us, integrates with Grafana Cloud’s Loki service, and works with our log rotation procedure because the active log keeps the same name. Adding more log sources later should require only an update to the Alloy configuration.
+
+### How was this decided?
+We considered several options:
+
+- Google Cloud Managed Service for Prometheus: The pricing appeared low, but the free-trial duration was unclear without logging in, making it difficult to know whether it would remain available through the exam. Access was also tied to a single Google account. The setup would require a Prometheus connector, which would use time and VM resources, and we could not determine whether it supported our log files.
+- Grafana Cloud free tier: This appeared to meet our access and storage needs, with enough capacity for the expected logs. The onboarding process automatically started a 14-day Pro trial, but access was expected to revert to the free tier afterward rather than end. We verified the setup code before using generated dashboards, since some of the suggested panels included irrelevant endpoints or network interfaces.
+- Datadog: It offered the features we needed, but its 14-day trial was not long enough to provide monitoring through the exam without paying.
+- Self-hosting Prometheus or Loki on DigitalOcean: A team member had credits available, making this a potentially low-cost option with more control. However, it would require creating and maintaining another VM, adding overhead we did not need.
+
+We selected Grafana Cloud because it best balanced cost, team access, storage capacity, and implementation effort. We also found that third-party tutorials were more useful than the official onboarding examples: some examples were too minimal or assumed Prometheus was already configured, while others collected far more VM data than we needed.
+
+## 03/12/2026
+
+### Description of choice
+
+#### PostgreSQL migration architecture
+
+The migration separates schema migration, data migration and application operation.
+
+- PostgreSQL runs in a Docker container with persistent storage.
+
+- Goose manages version-controlled SQL schema migrations.
+
+- A standalone Go importer transfers users and pages from SQLite to PostgreSQL.
+
+- The application retains Go's `database/sql` abstraction, using pgx as the PostgreSQL driver.
+
+- Separate database roles handle administration, migrations and application access.
+
+```mermaid
+flowchart LR
+    SQL[Versioned SQL migrations] --> Goose
+    Goose -->|DDL| PG[(PostgreSQL)]
+    SQLite[(SQLite backup)] -->|Read-only| Importer[Go importer]
+    Importer -->|DML| PG
+    App[Go application] -->|Application queries| PG
+    PG --- Volume[(Persistent volume)]
+```
+
+#### Data migration
+
+The importer uses a read-only SQLite transaction and a separate PostgreSQL transaction.
+
+The implementation:
+
+- Requires empty target application tables.
+
+- Preserves user IDs, password hashes and page contents.
+
+- Normalizes timestamps to UTC and truncates them to PostgreSQL's microsecond precision.
+
+- Interprets legacy page timestamps without timezone information as UTC.
+
+- Synchronizes the identity sequence using the SQLite ID high-water mark and maximum existing user ID.
+
+- Excludes existing sessions, requiring users to authenticate again.
+
+```mermaid
+sequenceDiagram
+    participant I as Go importer
+    participant S as SQLite
+    participant P as PostgreSQL
+    I->>S: Read and validate source data
+    S-->>I: Records and ID high-water mark
+    I->>P: Begin transaction
+    I->>P: Lock tables and verify empty target
+    alt Import succeeds
+        I->>P: Insert users and pages
+        I->>P: Verify record counts
+        I->>P: Restart identity sequence
+        I->>P: Commit
+    else Import fails
+        I->>P: Rollback
+    end
+```
+
+The application was adapted to PostgreSQL, including parameter placeholders, `INSERT ... RETURNING` for generated user IDs and `ILIKE` for case-insensitive search.
+
+#### Docker Compose architecture
+
+The Docker Compose configurations separate database infrastructure from application services and distinguish development, testing and deployment environments.
+
+| Compose file | Responsibility |
+|---|---|
+| `compose.postgres.yaml` | Persistent PostgreSQL instance, Goose and SQLite importer |
+| `compose.dev.yaml` | Local application without nginx |
+| `compose.yaml` | Local application with nginx |
+| `compose.test.yaml` | Separate PostgreSQL test instance and Goose |
+| `compose.e2e.yaml` | Application instance for end-to-end testing |
+| `compose.ghcr.yaml` | Local execution of published container images |
+| `compose.prod.yaml` | Production deployment |
+
+The PostgreSQL infrastructure is combined with the relevant application configuration using multiple Compose files.
+
+```mermaid
+flowchart TD
+    PG[compose.postgres.yaml]
+    Dev[compose.dev.yaml]
+    Base[compose.yaml]
+    PG --> Direct[Local development]
+    Dev --> Direct
+    PG --> Proxy[Local environment with nginx]
+    Base --> Proxy
+    GHCR[compose.ghcr.yaml]
+    PG --> Published[Published image environment]
+    GHCR --> Published
+    Test[compose.test.yaml]
+    E2E[compose.e2e.yaml]
+    Test --> GoTests[Go tests]
+    Test --> BrowserTests[E2E environment]
+    E2E --> BrowserTests
+```
+
+Goose and the importer are defined using Compose profiles because they are executed on demand rather than running continuously alongside the application.
+
+PostgreSQL and Goose use explicitly versioned container images. Database configuration and credentials are supplied through environment files excluded from version control, with example files documenting the required variables.
+
+#### Continuous delivery and published container images
+
+The delivery workflow is configured to publish four PostgreSQL-compatible container images under separate GHCR package names.
+
+| Package name | Responsibility |
+|---|---|
+| `ascendingmonk-postgres` | Go application |
+| `ascendingmonk-postgres-nginx` | Reverse proxy and interaction logging |
+| `ascendingmonk-postgres-playwright` | Browser-based smoke tests |
+| `ascendingmonk-postgres-importer` | SQLite-to-PostgreSQL data migration |
+
+All four images use the same commit SHA for version identification and also receive a `latest` tag.
+
+The GHCR Compose configuration reuses `compose.postgres.yaml` and the shared PostgreSQL provisioning script. It uses a separate Compose project, environment file, network and database volume.
+
+All four delivery artifacts were built and tested locally. An isolated rehearsal verified database provisioning, schema migration, data import, application functionality, browser-based tests, HTTPS through nginx and interaction logging.
+
+Publication to GHCR and access to the new packages remain to be verified.
+
+See the [guide for running published GHCR images locally](How_to/run-ghcr-images-locally.md).
+
+The production Compose configuration and deployment workflow remain unchanged and will be adapted separately.
+
+#### Development and testing environment isolation
+
+Local development and automated testing use separate Docker Compose projects, PostgreSQL instances, networks, credentials and volumes.
+
+| Property | Development | Automated testing |
+|---|---|---|
+| Compose project | `ascendingmonk-postgres` | `ascendingmonk-test` |
+| Data | Persistent development data | Synthetic test data |
+| PostgreSQL host access | Not published | Loopback port 5433 |
+| Application access | Loopback port 8081 | Loopback port 8082 for E2E |
+| Data lifecycle | Retained | Reset as required by tests |
+
+The test environment uses one PostgreSQL instance with three dedicated databases.
+
+| Database | Purpose |
+|---|---|
+| `ascendingmonk_app_test` | Application integration tests |
+| `ascendingmonk_import_test` | SQLite-to-PostgreSQL importer integration tests |
+| `ascendingmonk_e2e_test` | Playwright end-to-end tests |
+
+```mermaid
+flowchart TB
+    Browser[Developer browser]
+    GoTests[Go test suite]
+    Playwright[Playwright]
+    subgraph Dev["ascendingmonk-postgres"]
+        App[Development application]
+        DevDB[(Development database)]
+        DevVolume[(Development volume)]
+        App --> DevDB
+        DevDB --- DevVolume
+    end
+    subgraph Test["ascendingmonk-test"]
+        E2EApp[E2E application]
+        subgraph TestPG["PostgreSQL test instance"]
+            AppDB[(Application test DB)]
+            ImportDB[(Importer test DB)]
+            E2EDB[(E2E test DB)]
+        end
+        TestVolume[(Test volume)]
+        E2EApp --> E2EDB
+        TestPG --- TestVolume
+    end
+    Browser -->|8081| App
+    GoTests -->|5433| AppDB
+    GoTests -->|5433| ImportDB
+    Playwright -->|8082| E2EApp
+```
+
+The test databases use a dedicated non-superuser role that owns the test databases. This is simpler than the separation of administration, migration and application roles used in the development environment.
+
+See the [local PostgreSQL development guide](How_to/run-local-postgresql.md).
+
+#### Automated test provisioning and execution
+
+Test infrastructure is provisioned automatically through version-controlled Bash scripts.
+
+| Script | Responsibility |
+|---|---|
+| `provision-test-postgres.sh` | Start PostgreSQL, provision test roles and databases, and apply Goose migrations |
+| `run-go-tests.sh` | Provision test infrastructure and execute the complete Go test suite |
+| `provision-e2e-test.sh` | Provision test infrastructure, reset E2E data, insert synthetic fixtures and start the E2E application |
+
+The same Goose migrations are applied to development and test databases, avoiding separately maintained test schemas.
+
+The Go integration tests use shared database setup and cleanup functions. These verify the target database and role before truncating tables and resetting identity sequences. Database integration tests run sequentially to avoid interference between tests sharing a database.
+
+Importer integration tests are included in the normal Go test suite rather than requiring optional build tags.
+
+The E2E provisioning script resets only the dedicated E2E database and inserts predictable synthetic data before starting the application.
+
+#### Local development commands
+
+The Makefile provides discoverable triggers for database provisioning, Goose migrations, application lifecycle operations and automated testing. It delegates provisioning to existing Bash scripts and infrastructure operations to Docker Compose.
+
+The development application uses `ascendingmonk:local`, while the E2E application uses `ascendingmonk:e2e`. Both use the same Dockerfile. Build operations explicitly recreate the relevant application container to ensure it uses the newly built image.
+
+Local E2E execution uses `make e2e-setup`, documented readiness and synthetic user registration steps, `make e2e-test` and `make test-stop`. The existing GitHub Actions orchestration is retained rather than replaced by a new runner script.
+
+#### Git hooks and continuous integration
+
+The shared provisioning and test scripts are used both locally and in GitHub Actions.
+
+```mermaid
+flowchart TD
+    Developer[Developer]
+    Hook[Pre-push hook]
+    GoCI[GitHub Actions Go test job]
+    E2ECI[GitHub Actions Playwright job]
+    Runner[run-go-tests.sh]
+    E2EScript[provision-e2e-test.sh]
+    Provision[provision-test-postgres.sh]
+    Developer --> Runner
+    Developer --> E2EScript
+    Developer --> Hook
+    Hook -->|After lint checks| Runner
+    GoCI --> Runner
+    E2ECI --> E2EScript
+    Runner --> Provision
+    E2EScript --> Provision
+    Provision --> PG[Start test PostgreSQL]
+    PG --> DB[Provision test databases]
+    DB --> Goose[Apply Goose migrations]
+    Goose --> Go[Execute Go tests]
+    Goose --> E2E[Prepare E2E fixtures and application]
+    E2E --> Playwright[Execute Playwright tests]
+```
+
+GitHub Actions generates temporary test credentials and removes the test infrastructure and configuration after execution.
+
+The production VM will not host a separate automated testing database. Deployment smoke tests will continue to verify the deployed application using a designated test account.
+
+### Reason for choice
+
+#### Separation of migration responsibilities
+
+Goose was selected over Knex because it supports versioned SQL migrations without introducing a Node.js dependency into our Go project.
+
+Separating schema migration from data migration allows each operation to be developed, tested and executed independently. The standalone importer avoids introducing one-time migration responsibilities into normal application startup.
+
+Retaining `database/sql` limits changes to the existing application architecture. Separate database roles follow the principle of least privilege.
+
+Transactional data import reduces the risk of leaving the database in a partially migrated state. The identity sequence is synchronized using transactional `ALTER SEQUENCE ... RESTART` rather than `setval`, whose changes are not rolled back with the transaction.
+
+#### Modular infrastructure configuration
+
+Separating PostgreSQL infrastructure from application services reduces duplication and coupling between Compose configurations.
+
+Database infrastructure can be provisioned and migrated independently of application startup. Application containers can be rebuilt or removed without removing persistent database data.
+
+Compose profiles distinguish temporary migration tools from long-running services. Explicit image versions improve reproducibility and reduce unexpected dependency changes.
+
+#### Separation of delivery and production deployment
+
+Separate PostgreSQL-compatible package names allow us to prepare and publish migration-ready artifacts without replacing the existing SQLite-compatible packages used by production.
+
+Using the same commit SHA across the application, nginx, Playwright and importer images makes it possible to select a consistent set of artifacts for migration rehearsals and later deployment.
+
+Publishing the importer separately allows data migration to be executed independently of normal application startup without requiring Go build tools on the target machine.
+
+Reusing the PostgreSQL infrastructure and provisioning script reduces duplication between local development and published-image environments.
+
+This separation allows continuous delivery to prepare the artifacts before the production database migration and deployment procedures are ready.
+
+#### Test isolation and repeatability
+
+Using PostgreSQL for integration testing ensures that tests exercise the same database technology as the application rather than relying on SQLite as a substitute.
+
+Separate PostgreSQL instances protect valuable development data from destructive test operations. Dedicated databases within the test instance prevent application, importer and E2E tests from interfering with each other's data while avoiding the overhead of running a PostgreSQL container for every test category.
+
+Controlled resets and synthetic fixtures establish predictable initial conditions. Applying the same Goose migrations reduces schema drift between development and testing.
+
+The simplified test role is sufficient for isolated functional testing. It does not replace verification of the restricted application role in the development environment.
+
+#### Automation and consistency
+
+Reusing provisioning and execution scripts across local development, Git hooks and CI reduces duplicated logic and differences between execution environments.
+
+The Makefile simplifies common local operations without duplicating provisioning logic.
+Separate image tags avoid development and E2E builds overwriting the same tag.
+
+Mandatory integration tests prevent database-dependent functionality from being silently excluded from the normal test suite.
+
+Automated provisioning makes test environments reproducible without requiring developers to create databases and apply migrations manually.
+
+Keeping dedicated automated test infrastructure away from the production VM avoids unnecessary resource consumption and reduces the risk of test operations affecting production data.
+
+After production has migrated to PostgreSQL, the intended approach is to refresh authorized local development databases using PostgreSQL backups rather than direct connections to production.
+
+### How was this decided?
+
+Containerized PostgreSQL was a team decision. The detailed migration architecture, tooling and testing infrastructure were selected during implementation through comparison of alternatives, experimentation and verification.
+
+The implementation is subject to team review through the pull request process.
+
+#### Verification of automated testing
+
+The local verification included:
+
+- Successful provisioning and repeated provisioning of the PostgreSQL test infrastructure.
+
+- Successful application of Goose migrations to all three test databases.
+
+- Successful execution of the complete Go test suite.
+
+- Importer integration tests covering successful import, repeated import rejection, insertion failure rollback and identity sequence rollback.
+
+- Six successful Playwright tests covering login and search across Chromium, Firefox and WebKit.
+
+- Successful execution of `go vet`.
+- Successful Makefile lifecycle operations, including stopping, restarting and removing development containers while retaining the database volume.
+- Verified E2E image replacement and successful execution of all six Playwright tests through `make e2e-test` (9 seconds).
+- Successful stopping of the test environment without interrupting development.
+
+Remote CI execution and the complete quality gate remain to be verified.
+
+#### Historical migration rehearsal
+
+The migration was rehearsed locally using a historical SQLite backup.
+
+| Historical migration verification | Result |
+|---|---:|
+| Migrated users | 1959 |
+| Migrated pages | 51 |
+| Independently compared field values | 10050 |
+| Mismatching field values | 0 |
+| Missing records | 0 |
+| Unexpected records | 0 |
+| Migrated sessions | 0 |
+
+Manual application verification covered search, registration, identity generation, login, authenticated navigation and logout.
+
+A synthetic account was created and subsequently removed. Independent field-level verification was repeated afterwards, confirming that the historical data remained unchanged. SHA-256 checksums confirmed that neither the original SQLite backup nor its migration working copy had changed.
+
+Independent verification was repeated after Go and Playwright testing and development container lifecycle operations. All 10050 compared fields still matched, with no missing or unexpected records and no target sessions.
+
+The local rehearsal was successful.
+
+PostgreSQL backup and restoration, production deployment, rollback procedures and production migration will be implemented on this foundation.
+
+
+## Challenges
+
 | Date (DD/MM/YYYY) | What happened?                                                                                                                                                                                                                                                                         | Who wrote it (and was behind it)? | What did we learn?                                                                                                                                                 |
 | :---------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 02/09/2026        | I used search and replace with a naïve regex string (`print ("\w.+")`) to upgrade from Python 2 to 3. This led to repeated work, both in the code and in correcting the commit history in Git.                                                                                         | Max-Emil                          | Verify “finished” work with automated tools such as the Python interpreter, and don’t rely on `make` when it builds in release mode and suppresses error messages. |
@@ -1640,6 +2032,7 @@ This was pushed since many errors arose whilst trying to set up the hooks. These
 ### Who wrote it (was behind it)?
 Max-Emil
 ### What did we learn?
+
 - The correct path would be `./...`, where the `...` portion tells `revive` that it should recurse from `.` (the current folder, i.e. the project root). In my own defense, `./...` occurs once near the bottom of the VERY long documentation page for `revive`, and does not explain what it does. This is a Go package path convention, where I assumed UNIX convention from previous experience with other programs.
 - Do not think that VSCode uses the default configuration you run in your terminal, even though that configuration is not visible in the `Go` tab of the output window in VSCode.
 - Don't code something novel while in a different class with active exercises. I knew this in advance but wanted to save time.
@@ -1692,7 +2085,7 @@ The server has recovered and swap is configured, but the original root cause rem
 
 ## 11/11/2026
 ### What happened?
-For a number of weeks, we have encountered a strange issue with conditional rendering of navigation links, seemingly only present on the VM. Upon login with valid credentials, local versions would perform conditional rendering of nav links correctly on all pages, but not on the container running on the VM. This led to delays in deploying new code, which was still being written and delivered. As such, debugging on the VM was in order, but we approached it in a way which wasted much time. At least in this context. Another two factors leading to delays was general business and that I (Max-Emil) was averse to the task of performing the debugging remotely and thus also procrastinated, to be completely honest. 
+For a number of weeks, we have encountered a strange issue with conditional rendering of navigation links, seemingly only present on the VM. Upon login with valid credentials, local versions would perform conditional rendering of nav links correctly on all pages, but not on the container running on the VM. This led to delays in deploying new code, which was still being written and delivered. As such, debugging on the VM was in order, but we approached it in a way which wasted much time. At least in this context. Another two factors leading to delays was general business and that I (Max-Emil) was averse to the task of performing the debugging remotely and thus also procrastinated, to be completely honest.
 
 The root cause was a configuration mismatch. Changes to `compose.prod.yaml` in the repository had to be manually replicated in the VM’s copy of the Compose file. The VM’s file was missing the COOKIE_SECURE environment-variable declaration, which was present in the repository.
 
@@ -1703,6 +2096,7 @@ Testing the latest image locally did not reproduce the issue. Nor did running th
 In retrospect, comparing the deployment configuration, or the last working and first failing versions, might have surfaced the mismatch much earlier. Competing work and my reluctance to debug remotely also contributed to the delay.
 
 ### What did we learn?
+
 - As soon as something goes wrong on the VM related to the application:
   1. Find the commit which broke something. Consider what functionality this bug involves from its behavior and your knowledge of the system.
   2. Diff the latest working commit and the earliest failing one and look for likely suspects.
@@ -1729,13 +2123,23 @@ The final attempt used a combination of lessons from the prior attempts: Couplin
 All three browsers (Firefox, Chromium, WebKit) pass both tests. That automatic rollback works on test failure, was verified when trying to fix bugs on the third attempt (see [this action run](https://github.com/GenZM0nks/AscendingMonk/actions/runs/45689569008) for proof). This happened automatically thanks to the default timeouts being too short for Firefox and WebKit. This led to correct rollback behavior and kept up service.
 
 #### Concerns
-The implementation introduced some coupling to keep deployment logs consistent, and the Playwright setup brings a relatively large set of dependencies for the current check: confirming that logging in changes the visible navigation links, which helps verify session handling and conditional rendering. This trade-off became clearer as the work progressed. Playwright remains useful, particularly because the setup can support additional end-to-end tests, but a lighter-weight approach may be sufficient for this specific check. 
+The implementation introduced some coupling to keep deployment logs consistent, and the Playwright setup brings a relatively large set of dependencies for the current check: confirming that logging in changes the visible navigation links, which helps verify session handling and conditional rendering. This trade-off became clearer as the work progressed. Playwright remains useful, particularly because the setup can support additional end-to-end tests, but a lighter-weight approach may be sufficient for this specific check.
 
 Finally, for some reason, tests run A LOT slower on the VM than on our machines or in CI. This led to test timeouts initially, which we thought may have to do with the resources available. More confusingly, some browsers did just fine and did so quickly - Chromium passed both tests very quickly, Firefox failed both due to timeouts (30 seconds at the time) and WebKit failed only the search test, also because it timed out. We don't know the root cause of this enormous delay on the other browsers, but do know that they complete, if given more than 30 seconds to do so. This may rear its ugly head in the future, and a known root-cause would be nice.
 
 ### What did we learn?
+
 - Verify assumptions about execution context. A script may behave differently when run directly than when invoked by an orchestrator, especially around rollback.
 - Treat coupling as a design trade-off. Integrating tests into deployment can make sequencing and logs clearer, but tight coupling can make the system harder to understand, modify and recover. A separate test container offered a looser boundary than other approaches without making testing entirely independent of deployment.
 - Make implicit system knowledge explicit. The work exposed that important deployment behavior was concentrated in abstractions that were not obvious to the author of this change. Documentation, clearer interfaces, or tests around the orchestration could reduce that information gap. I know the How-Tos are in process, but a diagram like that of the choices entry for `deploy.sh` would be worth a lot when making a change like this one.
 - Choose test tooling for the check you need today, as well as future growth. Playwright makes it easier to expand end-to-end coverage, but it may be costly for a check that could be covered more cheaply.
 - Account for recovery paths when adding deployment dependencies. The recovery flag and ability to roll back to a version without the Playwright container were part of making the deployment change safe. This is important if we need other smoke tests.
+
+## 01/12/2026
+### What happened?
+Some log entries contain response bodies that are too large for Grafana Cloud to ingest, so those entries are dropped from monitoring. A search for “fortran” is one example. A fix is underway.
+
+### What did we learn?
+We learned that log-line size can affect whether data reaches the monitoring system, even when overall storage capacity is sufficient. We should test representative queries and response sizes, not just estimate total log volume.
+
+If storage becomes a problem later, one possible alternative is to log the number of response bytes rather than the full response body. The other, which fits our interaction dashboard better, is to send only a summary of the response to Grafana Cloud. These would preserve information about whether a response was empty while reducing the amount of data sent and stored.
