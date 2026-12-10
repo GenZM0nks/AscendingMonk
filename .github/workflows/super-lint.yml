@@ -29,7 +29,7 @@ jobs:
           # list of files that changed across commits
           fetch-depth: 0
           persist-credentials: false
-    
+
       - name: Load Super-Linter configuration
         run: cat .github/super-linter.env >> "$GITHUB_ENV"
 

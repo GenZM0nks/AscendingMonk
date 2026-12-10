@@ -31,7 +31,7 @@ services:
       retries: 3
       start_period: 10s
     restart: unless-stopped
-  
+
   # Note that "restart: no" is the default, which is chosen here on purpose,
   # but left out since it is the default.
   playwright:
