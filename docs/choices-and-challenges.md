@@ -1642,6 +1642,31 @@ To implement a version of smoke tests to have further checks on deployment, give
 ### How was this decided?
 The design goals described above were mostly decided on individual discretion, but the approaches to tackling them evolved through discussion and experimentation.
 
+## 01/12/2026
+### Description of choice
+We chose Grafana Cloud’s free tier for monitoring. We use its hosted Loki service to collect and visualize logs from our production VM. Grafana Alloy runs on the VM, tails the relevant log files, tracks which entries have already been sent, and forwards new entries to Grafana Cloud.
+
+Loki is a log-aggregation system that can be used to query and visualize log data. Alloy also supports sending Prometheus metrics, so we can add metrics later if our monitoring needs change.
+
+Alloy runs under its own alloy user. Because our log files have strict permissions, we added an ACL allowing that user to read the interaction log. This permission will also need to be added for any new log sources.
+
+### Reason for choice
+We needed a solution that would ideally be free for a small project, support access for the team, allow others to view the monitoring board, and let us collect logs from the production server without great load on our limited VM.
+
+Grafana Cloud’s free tier met these requirements. At the time we evaluated it, the tier included 50 GB of log storage and supported three users, while we needed only one. Log lines are retained in the cloud for 14 days. Our main search log, which includes response bodies, increased by about 60 MB per 36 hours. At that rate, the free storage was definitely sufficient to last through the exam, provided search volume and response sizes remained roughly stable. Storage needs may increase as the project grows, so we also considered alternatives that would let us upgrade or self-host later.
+
+Alloy was a good fit for our production VM because it is relatively lightweight. It handles log tailing and position tracking for us, integrates with Grafana Cloud’s Loki service, and works with our log rotation procedure because the active log keeps the same name. Adding more log sources later should require only an update to the Alloy configuration.
+
+### How was this decided?
+We considered several options:
+
+- Google Cloud Managed Service for Prometheus: The pricing appeared low, but the free-trial duration was unclear without logging in, making it difficult to know whether it would remain available through the exam. Access was also tied to a single Google account. The setup would require a Prometheus connector, which would use time and VM resources, and we could not determine whether it supported our log files.
+- Grafana Cloud free tier: This appeared to meet our access and storage needs, with enough capacity for the expected logs. The onboarding process automatically started a 14-day Pro trial, but access was expected to revert to the free tier afterward rather than end. We verified the setup code before using generated dashboards, since some of the suggested panels included irrelevant endpoints or network interfaces.
+- Datadog: It offered the features we needed, but its 14-day trial was not long enough to provide monitoring through the exam without paying.
+- Self-hosting Prometheus or Loki on DigitalOcean: A team member had credits available, making this a potentially low-cost option with more control. However, it would require creating and maintaining another VM, adding overhead we did not need.
+
+We selected Grafana Cloud because it best balanced cost, team access, storage capacity, and implementation effort. We also found that third-party tutorials were more useful than the official onboarding examples: some examples were too minimal or assumed Prometheus was already configured, while others collected far more VM data than we needed.
+
 ## 03/12/2026
 
 ### Description of choice
@@ -2109,3 +2134,12 @@ Finally, for some reason, tests run A LOT slower on the VM than on our machines 
 - Make implicit system knowledge explicit. The work exposed that important deployment behavior was concentrated in abstractions that were not obvious to the author of this change. Documentation, clearer interfaces, or tests around the orchestration could reduce that information gap. I know the How-Tos are in process, but a diagram like that of the choices entry for `deploy.sh` would be worth a lot when making a change like this one.
 - Choose test tooling for the check you need today, as well as future growth. Playwright makes it easier to expand end-to-end coverage, but it may be costly for a check that could be covered more cheaply.
 - Account for recovery paths when adding deployment dependencies. The recovery flag and ability to roll back to a version without the Playwright container were part of making the deployment change safe. This is important if we need other smoke tests.
+
+## 01/12/2026
+### What happened?
+Some log entries contain response bodies that are too large for Grafana Cloud to ingest, so those entries are dropped from monitoring. A search for “fortran” is one example. A fix is underway.
+
+### What did we learn?
+We learned that log-line size can affect whether data reaches the monitoring system, even when overall storage capacity is sufficient. We should test representative queries and response sizes, not just estimate total log volume.
+
+If storage becomes a problem later, one possible alternative is to log the number of response bytes rather than the full response body. The other, which fits our interaction dashboard better, is to send only a summary of the response to Grafana Cloud. These would preserve information about whether a response was empty while reducing the amount of data sent and stored.
