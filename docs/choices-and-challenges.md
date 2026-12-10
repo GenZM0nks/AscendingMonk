@@ -255,7 +255,7 @@ Avoiding an API key is useful from a DevOps perspective. An API key would have i
 
 This does **not** mean that services without authentication are generally preferable. In a commercial application, a paid service with an API key, contractual terms, support, and an uptime target may be more appropriate. Open-Meteo's paid plans provide dedicated resources and a 99.9% uptime target, whereas its free API has no uptime guarantee.
 
-Open-Meteo's current terms also distinguish between non-commercial and commercial use. A commercial deployment of AscendingMonk could therefore require us to reconsider the plan/provider rather than assuming that the current free integration can simply be carried into production.  
+Open-Meteo's current terms also distinguish between non-commercial and commercial use. A commercial deployment of AscendingMonk could therefore require us to reconsider the plan/provider rather than assuming that the current free integration can simply be carried into production.
 
 #### Why integrate through the backend?
 
@@ -1029,13 +1029,13 @@ No API key                      Authenticated commercial provider
 ```
 
 The alternatives are not necessarily worse. Some would become preferable if the requirements changed. The important part of the decision is therefore not only **what we selected**, but **why that level of complexity matched the current problem** and what conditions would cause us to revisit it.
-  
+
 ## 28/09/2026
 ### Description of choice
-Decided to install the following tools for software quality analysis  
+Decided to install the following tools for software quality analysis
 
-#### SonarQube with SonarQube Cloud  
-  
+#### SonarQube with SonarQube Cloud
+
 SonarQube is integrated with our GitHub repositories, so most of the time you can see the relevant results directly in GitHub.
 
 - Pull Requests: SonarQube automatically analyzes PRs. The PR will show the SonarQube Quality Gate result and any issues found in the changed code.
@@ -1043,44 +1043,44 @@ SonarQube is integrated with our GitHub repositories, so most of the time you ca
 - Full reports: For a detailed overview—issues, security hotspots, coverage, duplication, maintainability, etc.—follow the SonarQube link from the PR or log in to SonarQube Cloud with your GitHub account and open the project.
 
 #### Qlty (Code Climate)
-  
+
 Qlty is integrated with our GitHub repositories, so most feedback will appear directly as part of our normal GitHub workflow.
 
 - Pull Requests: Qlty automatically analyzes PRs and reports code-quality issues and other relevant results directly in GitHub.
 - Checks: Look at the PR's Checks section to see whether the Qlty analysis passed and whether anything needs attention before merging.
 - Full reports: For more detailed results and project-wide information, follow the Qlty link from GitHub or log in to Qlty with your GitHub account and open the project.
-  
+
 #### Code Rabbit
-  
+
 CodeRabbit is integrated with our GitHub repositories and acts as an additional reviewer of pull requests.
 
 - Pull Requests: CodeRabbit automatically reviews new PRs and comments directly in GitHub with potential bugs, security concerns, edge cases, and maintainability issues.
 - Review feedback: Check CodeRabbit's comments alongside the normal human review. Its suggestions are advisory—not automatically something that must be changed.
 - Follow-up changes: CodeRabbit can review updates to a PR as new commits are pushed.
 - Full details: More information can be accessed through CodeRabbit's links in the PR or by signing in to CodeRabbit with your GitHub account.
-  
+
 #### DeepSource
-  
+
 DeepSource is integrated with our GitHub repositories and automatically analyzes code changes for quality, security, and reliability issues.
 
 - Pull Requests: DeepSource analyzes new PRs and reports its results directly in GitHub.
 - Checks: Look at the PR's Checks section to see whether the DeepSource analysis passes and what issues were found.
 - Issues: DeepSource can identify bugs, security problems, anti-patterns, and other code-quality issues.
 - Full reports: For detailed findings and project-wide analysis, follow the DeepSource links from GitHub or sign in to DeepSource with your GitHub account.
-  
+
 #### Reason for choice
 
 To improve code quality, get insights about our code and prevent technical debt. All these tools were mentioned in an assignment, but it was not required to install them all. The decision was made to install them all to get a better feel for the possibilitis with this kind of tech. And to have more material for practicing the human decision about what review input to actually use and waht to ignore or our specific context and goals.
-  
+
 ### How was this decided?
-  
-Installing tools for software quality analysis was part of an assignment.  
+
+Installing tools for software quality analysis was part of an assignment.
 To install all of the mentioned tools was a decision made by Janus alone, with the possibility of uninstalling some of them.
 
 ## 05/10/2026
 ### Description of choice
 We've "chosen" GitHub flow as a branching strategy. The development workflow we employ can be summarized by create branch -> make changes -> create a PR with the changes -> pass review and automated checks -> delete branch -> repeat. Our commit strategy is to commit after the smallest possible unit of complete work to maximize the chances of successfully rolling back changes.
-  
+
 ### Reason for choice
 The strategy wasn't debated too heavily in advance of its use, but rather emerged, inspired by previous experiences and the nature of this course's requirements. We (at minimum Freja, Frederik, Max-Emil) have tried trunk-based development, Git flow, GitHub flow and GitLab flow during last semester's systems development course. Trunk-based development was implicitly ruled out due to inherent scalability issues -- four people trying to commit work to one branch is almost always annoying in terms of merge conflicts, and doesn't fit our asynchronous, parallel workflow resulting from different schedules and a desire for high utilization -- at least according to last semester's teaching, which stated that trunk based development was best done through pair programming, committing work directly to `main`. Apparently, this isn't a problem, provided one uses the scaled variant ([https://trunkbaseddevelopment.com/trunk1c.png]), which looks an awful lot like GitHub flow. I was not aware of this before writing this section. Even if I was, I'd call it GitHub flow. We had a lot of experience with GitHub flow, and it fit our workflow and team size perfectly. It has yet to disappoint. GitLab flow was also a good candidate, promoting small frequent commits, short-lived branches, review of merges and CI/CD which we knew we'd need, and have used, but we have yet to run into the need for separate `production` and `main` or `release` and `staging` branches.
 
@@ -1089,7 +1089,7 @@ Among the potential drawbacks of our strategy are:
 - Using releases through GitHub based on `main` tie our work to the platform whereas GitLab would allow more independent release scheduling and continuous work on multiple releases. A non-issue since we use GitHub and ship mostly the most recent version of one product, but potentially relevant in future professional work.
 - There is a potential for frequent merge conflicts. We've corrected for this through thorough planning, separating independent tasks and using short-lived branches with small changesets. As such, we've only experienced merge conflicts on one instance of duplicate work, and the autogenerated OpenAPI specification.
 
-### Rules  
+### Rules
 
 #### How to decide how many reviews to request
 
@@ -1099,9 +1099,9 @@ Generally just add everybody unless it is specifically about a collab on a funct
 
 #### How many approvals needed before merge
 
-- Typos and UI just need one approval.  
-- Everything that writes to the database needs all team members approval.  
-- If two out of three team members has approved it can be merged, unless another team member has reviewed with a comment.  
+- Typos and UI just need one approval.
+- Everything that writes to the database needs all team members approval.
+- If two out of three team members has approved it can be merged, unless another team member has reviewed with a comment.
 - A pull request can not be merged after less than 15 minutes, unless every team member has approved.
 
 #### Latest changes from main must always be merged into feature branch before merging PR
@@ -1138,14 +1138,14 @@ Added two rulesets for branches. One set applies to `main`, the other applies to
 * Added rule restricting allowed code quality results. Errors immmediately disqualify the PR.
 * Added rule forbidding force pushes.
 * Told GitHub that it may use merges, squashes and rebases when merging to main.
-  
+
 ### Reason for choice
 We'd prefer having protected branches to further ensure (besides CI-checks, manual- and automated code review) that "bad" code is never merged to `main`. One reason for this is our use of the GitHub branching strategy (or flow). Thus, `main` must be in a state in which it can always be deployed, after being verified, tested. Further, we'd like to avoid accidents deleting `main`, or altering it irrevocably (force pushes). For the other branches, we can exploit our use of CI to enforce passing status checks by connecting protection rules with our GitHub Actions. We can also enforce (though somewhat less flexibly than we'd like, as may be seen in `branching-strategy.md`) the manual review process before merging. Finally, we require passing automated code quality reviews without any errors. This may change to be more restrictive once we get the automated code analysis tuned more.
 
 I chose one reviewer because requiring three approvals will slow us down way too much. This contradicts the requirements laid out in `branching-strategy.md`, but will allow us to maintain an brisk project heartbeat, potentially at the cost of quality. If you look at the review frequency and delay, you'll understand. Another factor behind this decision is the lack of flexibility in applying this branch protection rule. You must pick *one* number for *ALL* PRs. You cannot base it on PR contents. As such, we'll have to do this manually, and a requirement of at least one reviewer allows this. This choice also permits breaking of our internal rules with regards to everyone having to approve database changes. I thought that another possible way to introduce the aformentioned flexibility would be to exempt the team from certain rules, but that's not how the feature works. Expemting us all by using the bypass feature would weaken the other rules, since the bypass feature applies to all rules defined on the PR, not just one rule in the ruleset. As such, I chose not to use it. These concerns will have to be managed through mutual agreement.
 
 With regards to the rule on code quality output, I debated with myself whether to make it "warnings and higher" (higher = more severe kind of status, errors in this case). I decided against it because CodeRabbit has suggestions which it classifies as warnings, some of which are spurious. As we fine tune our setup with automated code quality scanning, we might have to make the debated change. I, for one, consider warnings very significant.
-  
+
 ### How was this decided?
 Plenary debate from the PR containing the branching strategy document, then practical reconciliation with GitHub's branch protection offerings, at Max-Emil's discretion.
 
@@ -1534,7 +1534,7 @@ The initial failure also triggered an email notification, confirming that the al
 ## 10/11/2026
 ### Description of choice
 We've set up `fail2ban` on our virtual machine.
-  
+
 ### Reason for choice
 Inspecting the ssh security log under `/var/log/secure` revealed constant attempts to ssh into our virtual machine. Fail2ban addresses this by temporarily banning IP-addresses from trying to connect. The amount of time for which people are banned is adjustable. We configured it as follows:
 
@@ -1563,7 +1563,7 @@ port = ssh
 The implementing team member's discretion (Max).
 
 ## 23/11/2026
-  
+
 ### Description of choice
 
 Adding OS scheduled request with Postman CLI as a supplement to the already established Postman Monitor.
@@ -1614,6 +1614,237 @@ The default and unchangable region of the non-subscription Postman Monitor was i
 That resulted in this solution that was decided by the team member. It was put up for discussion and possibly changes in a pull request review.
 
 ## 26/11/2026
+
+### Description of choice
+
+We've chosen to extend our existing NGINX logging functionality using the NGINX JavaScript module (njs) to collect more comprehensive data about user interactions and search behaviour during the simulated traffic period.
+
+The existing `searches.log` functionality is preserved, while a new structured log file, `interactions.jsonl`, has been introduced.
+
+We've also chosen to collect, compress and download the logs manually from our virtual machine for subsequent local analysis.
+
+### Reason for choice
+
+Our existing search logging allows us to see what users search for, but does not provide information about the actual search responses or the broader interaction patterns of users.
+
+By extending our logging functionality, we want to investigate:
+
+- What users search for.
+- What search results users receive.
+- Whether searches return any results.
+- Whether users submit empty searches.
+- How users navigate between different pages.
+- How interactions can be grouped into approximate user sessions.
+
+**Choice of NGINX and njs**
+
+We chose to implement the extended logging at the reverse proxy level rather than modifying our Go application.
+
+NGINX already handles incoming requests and outgoing responses, making it a suitable location for collecting this information. The njs module allows us to capture response content that would otherwise not be available through standard NGINX access logging.
+
+The advantages of this approach are:
+
+- Separation of application functionality and analytics logging.
+- No changes to the Go application, database or API contracts.
+- No changes to the website UI.
+- No additional tracking cookies or custom tracking headers.
+- Preservation of our existing search logging functionality.
+
+**Choice of structured logging**
+
+We chose JSONL (JSON Lines) as the format for the new interaction log because each interaction can be represented as an individual JSON object.
+
+This makes the collected data easier to process programmatically, filter, combine and analyse without requiring a separate logging database or analytics service.
+
+**Choice of passive session reconstruction**
+
+As we do not control the simulated user traffic, we chose to reconstruct approximate user sessions using information already available through NGINX:
+
+- IP addresses.
+- User agents.
+- Request timestamps.
+- Referrers.
+- Connection information.
+
+For our initial analysis, we've chosen to group interactions by IP address and user agent and separate sessions after 30 minutes of inactivity.
+
+We acknowledge that this approach cannot reliably identify individual users. Multiple users may share the same IP address and user agent, and a single user's attributes may change.
+
+We also cannot directly observe actions that do not generate HTTP requests, such as closing a browser tab, scrolling, typing without submitting a search or reading a page.
+
+This is a trade-off between collecting useful interaction data and avoiding additional client-side tracking mechanisms.
+
+**Choice of limiting response capture**
+
+Capturing complete search responses can significantly increase storage and memory requirements compared to traditional access logging.
+
+We've therefore chosen to limit captured raw response content to 1 MiB per request and include indicators for truncated responses and response capture errors.
+
+Response bodies are only captured for relevant GET search requests. Other page visits are recorded through metadata, while common static resources are excluded from the new interaction log.
+
+This reduces unnecessary data collection while retaining information relevant to our analysis.
+
+**Technical challenges and reflections**
+
+During development and local testing, we encountered several challenges:
+
+- Truncating a response at a fixed byte limit could split a multibyte UTF-8 character and produce invalid JSONL records. This was addressed by explicitly converting captured response content to UTF-8 text before logging.
+- Response capture needed to avoid interfering with normal application functionality. Exception handling was introduced to record ordinary capture failures while continuing to forward response content to the client.
+- Concurrent requests needed to be tested to verify that captured responses remained associated with their respective requests.
+- Response sizes reported by NGINX did not always match the downloaded response body size because of HTTP transfer framing. We therefore used SHA256 comparisons to verify actual response integrity.
+- Log files needed to be rotated without stopping NGINX or losing historical interaction data.
+
+These challenges demonstrated the importance of testing logging functionality beyond simply verifying that a log file is being generated.
+
+**Choice of manual log collection**
+
+We've chosen manual log collection rather than introducing an automated collection pipeline or a separate logging infrastructure.
+
+The intended approach is to rotate the interaction log, compress the archived file, download it to a local machine and verify its integrity before removing the archived copy from the virtual machine.
+
+Local testing showed that gzip compression could reduce the storage requirements of our sampled application logs by approximately 64%.
+
+We consider manual collection appropriate for the limited duration of our simulated traffic period. However, this approach requires us to monitor available disk space and remember to collect the logs regularly.
+
+An automated collection and retention solution would be worth considering for a longer-running production system.
+
+**Testing and remaining challenges**
+
+Before deploying the changes to our virtual machine, we've chosen to perform extensive testing in an isolated local Docker environment using both a mock upstream server and the actual AscendingMonk application.
+
+Testing included:
+
+- NGINX configuration validation.
+- Actual HTML and JSON search response capture.
+- Response integrity verification using SHA256.
+- Unicode and response truncation boundary testing.
+- Large response handling.
+- Deliberately simulated response capture failures.
+- Concurrent requests.
+- Browser navigation and session reconstruction.
+- Regression testing of existing functionality.
+- Two complete log rotation and collection cycles.
+- Historical log merging and session reconstruction across archive boundaries.
+
+All final planned local validation checks passed.
+
+### How was this decided?
+
+The decision to extend logging was made by the team in a discussion about the limitations of not being able to see in our existing log what the client received on searches.
+
+The implementation approach was developed through iterative investigation, implementation and local testing as part of the task of extending our existing search logging functionality.
+
+### Technical approaches and trade-offs
+
+Different technical approaches and their trade-offs were considered throughout development, with decisions being refined based on observed test results.
+
+#### Logging architecture
+
+We considered application-level logging, client-side tracking and reverse proxy logging. NGINX with njs was selected because it allowed us to collect the required information without modifying the application or introducing additional tracking mechanisms.
+
+#### Data completeness and resource consumption
+
+We considered the trade-off between data completeness and resource consumption. Rather than capturing every response without restrictions, we chose selective response capture with a 1 MiB limit and structured JSONL logging.
+
+This allows us to collect relevant search response content while excluding unnecessary data, such as static resources and non-search response bodies.
+
+#### Session reconstruction
+
+For session reconstruction, we tested inactivity thresholds ranging from 1 to 60 minutes against our locally collected interaction data.
+
+We selected 30 minutes as an initial threshold, acknowledging that passive session reconstruction cannot reliably identify individual users.
+
+#### Decisions influenced by testing
+
+Several implementation decisions were directly influenced by local testing:
+
+- Unicode boundary testing revealed a problem with truncated multibyte characters, which was resolved through explicit UTF-8 conversion.
+- Response size comparisons demonstrated the need for more reliable integrity verification using SHA256.
+- Simulated capture failures allowed us to validate our exception handling and verify that response delivery could continue despite an ordinary logging exception.
+- Concurrent request testing allowed us to verify response integrity and request-specific logging under simultaneous requests.
+- Log rotation testing demonstrated that logs could be archived without restarting NGINX and that sessions could be reconstructed across archive boundaries.
+
+#### Disk space and storage considerations
+
+We considered the potential disk space requirements on our virtual machine, as capturing actual search responses generates significantly more data than traditional access logging.
+
+Based on our local test sample, a nonempty search generated approximately 354 KB of log data on average. Using this measurement, we estimated the potential daily storage requirements under different traffic volumes:
+
+- 1,000 searches per day: approximately 354 MB.
+- 5,000 searches per day: approximately 1.77 GB.
+- 10,000 searches per day: approximately 3.54 GB.
+- 50,000 searches per day: approximately 17.71 GB.
+- 100,000 searches per day: approximately 35.41 GB.
+
+These estimates are based on a limited local test sample and should not be considered accurate predictions of actual traffic or storage requirements.
+
+We identified the risk of exhausting the available disk space, which could potentially affect both logging and normal application functionality.
+
+This influenced our decision to exclude unnecessary response content, introduce a response capture limit and regularly transfer archived logs away from the virtual machine.
+
+#### Compression
+
+We compared gzip compression levels 1, 6 and 9. Level 6 was selected because level 9 provided very little additional storage reduction.
+
+Our sampled application logs achieved approximately 64% storage reduction using gzip level 6.
+
+#### Manual versus automated log collection
+
+Manual log collection was preferred over automated logging infrastructure due to the limited duration of the simulated traffic period.
+
+The intended procedure involves:
+
+- Rotating the active interaction log.
+- Compressing the archived log.
+- Downloading the compressed archive to a local machine using SCP.
+- Verifying the integrity of the downloaded archive using SHA256.
+- Removing the verified archives from the virtual machine.
+- Merging historical log data locally for subsequent analysis.
+
+This approach reduces long-term disk space requirements on the virtual machine without introducing additional logging infrastructure.
+
+However, it introduces an operational responsibility for the team. We must monitor available disk space and collect the logs regularly. Unexpected traffic volumes or missed collections could result in insufficient disk space.
+
+An automated log collection and retention solution would be worth considering for a longer-running production system.
+
+In that case we would also store all logging data in a way that they could not be lost if we encounter problems with the virtual machine hosting the web application.
+
+#### Production testing and validation
+
+Following deployment to our virtual machine, we validated the implementation under naturally occurring traffic without generating artificial requests or interfering with the simulated user interactions.
+
+The production validation produced the following results:
+
+- All 284 inspected interaction records contained valid JSON, including 61 records containing captured search responses.
+- No response capture errors or truncated responses were observed.
+- The original search logging mechanism remained operational, and historical records were preserved.
+- No sustained CPU or memory pressure, container restarts or out-of-memory terminations were observed.
+- Log rotation was successfully performed without restarting NGINX or interrupting observed logging activity.
+- Gzip level 6 achieved approximately 65% storage reduction, consistent with our local testing.
+- SCP transfer and SHA256 integrity verification were successful, allowing the archived copies to be safely removed from the virtual machine.
+
+Production validation also revealed that the log files were readable by other local users. We therefore restricted the permissions of `interactions.jsonl` and `searches.log` from `644` to `600` and verified that both continued receiving new records. Permissions must also be considered during future rotations and deployments.
+
+Based on the observed log growth and successful validation of the manual collection procedure, we've chosen daily log collection as our initial approach. The collection frequency may be adjusted depending on future traffic volumes and disk space consumption.
+
+The production results supported our existing technical choices, and no further implementation changes were considered necessary at this stage. However, peak-load performance, long-term resource consumption and storage requirements remain uncertain, as the validation was conducted over a limited observation period rather than through controlled production load testing.
+
+#### Reflections and remaining challenges
+
+These decisions represent compromises between data completeness, implementation complexity, maintainability, resource consumption and operational requirements.
+
+An important reflection is that observability itself consumes system resources. Increasing the amount of collected data can introduce operational risks to the system we are trying to observe.
+
+Not all alternative approaches were implemented and experimentally compared. Some were evaluated conceptually against our requirements, while others were evaluated through practical testing.
+
+Our current choices are therefore based on a combination of technical investigation, observed test results and the specific requirements and constraints of our project.
+
+The implementation has been submitted as a pull request for team review before deployment to our virtual machine.
+
+A separate How-To document will describe the operational procedures for collecting and managing the logs.
+
+## 26/11/2026
+
 ### Description of choice
 We decided to add Playwright end-to-end tests as smoke tests during deployment. We do so to automatically roll back deployments which fail the Playwright tests. We built a new Docker container to run Playwright in production and we run CI Playwright tests in GitHub's Actions runner. The reason for doing both is that the CI tests verify that which we don't require, but do encourage, locally: to run Playwright tests before pushing work. If this isn't done, we know for sure that production Playwright tests will fail on deployment, which is a waste of time. We thus shift left and fail fast instead. Both Playwright runners run the same two tests on three browsers with the largest market share (Firefox, Chromium, WebKit (used in Safari)):
 
@@ -2016,6 +2247,7 @@ The local rehearsal was successful.
 
 PostgreSQL backup and restoration, production deployment, rollback procedures and production migration will be implemented on this foundation.
 
+---
 
 ## Challenges
 
