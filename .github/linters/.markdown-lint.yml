@@ -1,0 +1,21 @@
+MD001: false # Ignoring each heading must increment only 1 step, as we do not control the parsing of the markdown
+MD004: false # Unordered list style
+MD007:
+  indent: 2 # Unordered list indentation
+MD012:
+  maximum: 3 # Set maximum to 3 consecutive lines, so our templates do not trigger linting error
+MD013: false # Ignoring line length
+MD022: false # Ignoring each heading needs space above and below
+MD024: false # Ignoring duplicate header name
+MD026:
+  punctuation: ".,;!。，；" # List of not allowed
+MD028: false # Ignoring no seperation of blockquotes
+MD029: false # Ordered list item prefix
+MD033: false # Allow inline HTML
+MD036: false # Ignoring disallowing of emphasis used instead of a heading
+MD041: false # Ignoring first line heading
+MD040: false # Ignoring codeblocks need language
+MD047: false # Ignoring file ends in new line
+MD052: false # Ignoring link uses labels
+MD059: false # Ignoring link text must be descriptive, because it ignores the context of the link
+MD060: false # Ignoring table styling rule

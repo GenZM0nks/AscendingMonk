@@ -305,6 +305,12 @@ paths:
   /users/{username}/change-password:
     get:
       description: Render the password changing template to show in the browser.
+      parameters:
+      - description: Username
+        in: path
+        name: username
+        required: true
+        type: string
       produces:
       - text/html
       responses:
@@ -323,6 +329,12 @@ paths:
       - Pages
     post:
       description: Redirect after successfully updating a password
+      parameters:
+      - description: Username
+        in: path
+        name: username
+        required: true
+        type: string
       produces:
       - text/html
       responses:

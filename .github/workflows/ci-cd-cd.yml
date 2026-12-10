@@ -9,16 +9,21 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Build
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
           go-version: '1.26'
 
@@ -30,22 +35,48 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
           go-version: '1.26'
 
+      - name: Create test database configuration
+        run: |
+          admin_password="$(openssl rand -hex 24)"
+          test_password="$(openssl rand -hex 24)"
+
+          echo "::add-mask::$admin_password"
+          echo "::add-mask::$test_password"
+
+          umask 077
+
+          printf 'TEST_POSTGRES_ADMIN_PASSWORD=%s\nTEST_POSTGRES_PASSWORD=%s\n' \
+            "$admin_password" "$test_password" > .env.test
+
       - name: Run all tests
-        run: go test -v ./...
+        run: bash scripts/run-go-tests.sh -v
+
+      - name: Clean up test infrastructure
+        if: always()
+        run: |
+          if [ -f .env.test ]; then
+            docker compose --env-file .env.test \
+              -f compose.test.yaml down --volumes --remove-orphans
+            rm -f .env.test
+          fi
 
   lint:
     name: Lint
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Run Revive
         uses: docker://morphy/revive-action:v2
@@ -64,7 +95,9 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
@@ -80,7 +113,7 @@ jobs:
         id: meta_go
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
         with:
-          images: ghcr.io/genzm0nks/ascendingmonk
+          images: ghcr.io/genzm0nks/ascendingmonk-postgres
           bake-target: ascendingmonk
           tags: |
             type=raw,value=latest
@@ -90,18 +123,28 @@ jobs:
         id: meta_nginx
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
         with:
-          images: ghcr.io/genzm0nks/ascendingmonk-nginx
+          images: ghcr.io/genzm0nks/ascendingmonk-postgres-nginx
           bake-target: nginx
           tags: |
             type=raw,value=latest
             type=sha,format=long,prefix=sha-
-      
+
       - name: Generate Playwright image metadata
         id: meta_playwright
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
         with:
-          images: ghcr.io/genzm0nks/ascendingmonk-playwright
+          images: ghcr.io/genzm0nks/ascendingmonk-postgres-playwright
           bake-target: playwright
+          tags: |
+            type=raw,value=latest
+            type=sha,format=long,prefix=sha-
+
+      - name: Generate importer image metadata
+        id: meta_importer
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
+        with:
+          images: ghcr.io/genzm0nks/ascendingmonk-postgres-importer
+          bake-target: importer
           tags: |
             type=raw,value=latest
             type=sha,format=long,prefix=sha-
@@ -117,5 +160,7 @@ jobs:
             cwd://${{ steps.meta_nginx.outputs.bake-file-annotations }}
             cwd://${{ steps.meta_playwright.outputs.bake-file-tags }}
             cwd://${{ steps.meta_playwright.outputs.bake-file-annotations }}
-          targets: ascendingmonk,nginx,playwright
+            cwd://${{ steps.meta_importer.outputs.bake-file-tags }}
+            cwd://${{ steps.meta_importer.outputs.bake-file-annotations }}
+          targets: ascendingmonk,nginx,playwright,importer
           push: true
