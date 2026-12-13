@@ -1,20 +1,52 @@
+---
+name: ascendingmonk-deploy
+
 services:
-  ascendingmonk:
-    image: ghcr.io/genzm0nks/ascendingmonk:sha-${IMAGE_SHA:?IMAGE_SHA must be set}
-    user: "995:994"
-    environment:
-      DB_PATH: /data/ascendingmonk_with_orig.db
-      COOKIE_SECURE: "false"
-    volumes:
+  postgres:
+    command:
+      - postgres
+      - -c
+      - shared_buffers=32MB
+      - -c
+      - work_mem=2MB
+      - -c
+      - maintenance_work_mem=32MB
+      - -c
+      - max_connections=20
+      - -c
+      - effective_cache_size=128MB
+
+  importer:
+    build: !reset null
+    image: ghcr.io/genzm0nks/ascendingmonk-postgres-importer:sha-${IMAGE_SHA:?IMAGE_SHA must be set}
+    volumes: !override
       - type: bind
-        source: /var/lib/ascendingmonk
-        target: /data
+        source: /var/lib/ascendingmonk-import/source.sqlite
+        target: /data/source.sqlite
+        read_only: true
+        bind:
+          create_host_path: false
+
+  ascendingmonk:
+    image: ghcr.io/genzm0nks/ascendingmonk-postgres:sha-${IMAGE_SHA:?IMAGE_SHA must be set}
+    user: "995:994"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: ${POSTGRES_DB:?Required}
+      PGUSER: ${APP_DB_USER:?Required}
+      PGPASSWORD: ${APP_DB_PASSWORD:?Required}
+      PGSSLMODE: disable
+      COOKIE_SECURE: "false"
     expose:
       - "8080"
     restart: unless-stopped
 
   nginx:
-    image: ghcr.io/genzm0nks/ascendingmonk-nginx:sha-${IMAGE_SHA:?IMAGE_SHA must be set}
+    image: ghcr.io/genzm0nks/ascendingmonk-postgres-nginx:sha-${IMAGE_SHA:?IMAGE_SHA must be set}
     ports:
       - "80:80"
       - "443:443"
@@ -32,10 +64,16 @@ services:
       start_period: 10s
     restart: unless-stopped
 
-  # Note that "restart: no" is the default, which is chosen here on purpose,
-  # but left out since it is the default.
   playwright:
-    image: ghcr.io/genzm0nks/ascendingmonk-playwright:sha-${IMAGE_SHA:?IMAGE_SHA must be set}
+    image: ghcr.io/genzm0nks/ascendingmonk-postgres-playwright:sha-${IMAGE_SHA:?IMAGE_SHA must be set}
+    profiles: [smoke]
+    volumes:
+      - /var/lib/ascendingmonk/playwright-results:/playwright/test-results
     env_file: /etc/ascendingmonk/prod-secrets.env
     depends_on:
       - nginx
+
+volumes:
+  postgres_data:
+    external: true
+    name: ascendingmonk-postgres-data
