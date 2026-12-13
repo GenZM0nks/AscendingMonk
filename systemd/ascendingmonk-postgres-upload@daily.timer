@@ -1,0 +1,11 @@
+[Unit]
+Description=Upload AscendingMonk PostgreSQL backup daily
+
+[Timer]
+OnCalendar=*-*-* 00:10:00 UTC
+Persistent=true
+AccuracySec=1min
+Unit=ascendingmonk-postgres-upload@daily.service
+
+[Install]
+WantedBy=timers.target

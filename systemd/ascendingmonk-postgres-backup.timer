@@ -1,0 +1,11 @@
+[Unit]
+Description=Back up AscendingMonk PostgreSQL every 15 minutes
+
+[Timer]
+OnCalendar=*-*-* *:00,15,30,45:00 UTC
+Persistent=true
+AccuracySec=1min
+Unit=ascendingmonk-postgres-backup.service
+
+[Install]
+WantedBy=timers.target

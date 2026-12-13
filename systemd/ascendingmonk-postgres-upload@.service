@@ -1,0 +1,12 @@
+[Unit]
+Description=Upload %i AscendingMonk PostgreSQL backup to Azure
+Wants=network-online.target
+After=network-online.target ascendingmonk-postgres-backup.service
+
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+EnvironmentFile=/etc/ascendingmonk/backup.env
+ExecStart=/usr/local/sbin/upload-postgres-azure.sh %i
+TimeoutStartSec=5min
