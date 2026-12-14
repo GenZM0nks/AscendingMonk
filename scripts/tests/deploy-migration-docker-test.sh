@@ -24,6 +24,22 @@ trap cleanup EXIT
 release_compose up -d --wait postgres
 db=$(release_compose ps -q postgres)
 [[ "$db" =~ ^[0-9a-f]{12,64}$ ]]
+
+# The temporary initialization server accepts socket connections only.
+for attempt in {1..30}; do
+  if docker exec "$db" pg_isready -q -t 1 \
+      -h 127.0.0.1 -U fixture_admin -d ascendingmonk; then
+    break
+  fi
+
+  if ((attempt == 30)); then
+    echo "PostgreSQL did not become ready over TCP." >&2
+    exit 1
+  fi
+
+  sleep 1
+done
+
 sql() {
   docker exec -i "$db" psql -X -w -At -v ON_ERROR_STOP=1 -U fixture_admin -d ascendingmonk "$@"
 }

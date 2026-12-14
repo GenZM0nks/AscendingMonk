@@ -291,6 +291,7 @@ case "$1" in
     ;;
   previous)
     (( $# == 1 )) || error "previous does not accept additional arguments."
+    with_deployment_lock
     selected=$(select_previous)
     format_deployment "$selected"
     ;;

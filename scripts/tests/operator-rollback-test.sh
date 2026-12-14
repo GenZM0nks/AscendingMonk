@@ -86,6 +86,7 @@ check running 1 '' deploy 25
 check missing 1 '' deploy 99
 mock_versions=$'0\n1\n2\n3' check incompatible 1 '' rollback
 mock_lock=busy check locked 1 '' deploy 23
+mock_lock=busy check locked_preview 1 '' previous
 live=$target check drift 1 '' previous
 bash rollback.sh comment add 22 retained
 bash rollback.sh comment replace 22 1 preserved

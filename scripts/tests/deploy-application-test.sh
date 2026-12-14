@@ -28,7 +28,8 @@ release_compose() {
   case "$*" in
     '--profile smoke pull ascendingmonk nginx playwright') step pull ;;
     'up -d --no-build --no-deps --pull never ascendingmonk nginx') step update ;;
-    'ps -q ascendingmonk'|'ps -q nginx') echo "$3" ;;
+    'ps -q ascendingmonk') echo aabbcc112233 ;;
+    'ps -q nginx') echo ddeeff445566 ;;
     'run --rm --no-deps -T --pull never playwright') step smoke ;;
     *) echo unexpected >> "$work/events"; return 1 ;;
   esac
@@ -41,7 +42,11 @@ docker() {
     return
   fi
   [[ "$1" == inspect ]] || return 1
-  if [[ "${!#}" == nginx ]]; then image+=-nginx; fi
+  case "${!#}" in
+    aabbcc112233) ;;
+    ddeeff445566) image+=-nginx ;;
+    *) return 1 ;;
+  esac
   if [[ "$scenario" == mismatch ]]; then image=wrong; fi
   echo "running $image:sha-$IMAGE_SHA"
 }
