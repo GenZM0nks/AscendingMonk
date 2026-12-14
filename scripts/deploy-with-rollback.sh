@@ -8,8 +8,16 @@ LOCK_FILE=/run/lock/ascendingmonk-deploy.lock
 DEPLOY_LOG=/var/log/ascendingmonk/deployments.log
 SHA_PATTERN='^[0-9a-f]{40}$'
 
-if [[ $# -ne 2 || ! $2 =~ ^[0-9a-f]{64}$ ]]; then
-  echo "Usage: deploy-with-rollback.sh <full commit SHA> <bundle SHA-256>" >&2
+mode=--forward
+
+if [[ $# == 3 && $3 == --repair ]]; then
+  mode=--repair
+elif [[ $# != 2 ]]; then
+  exit 2
+fi
+
+if [[ ! $2 =~ ^[0-9a-f]{64}$ ]]; then
+  echo "Usage: deploy-with-rollback.sh <full commit SHA> <bundle SHA-256> [--repair]" >&2
   exit 2
 fi
 
@@ -106,13 +114,69 @@ if [[ ! "$previous_id" =~ ^[1-9][0-9]*$ || ! "$previous_sha" =~ $SHA_PATTERN ]];
   echo "Error: invalid latest deployment record." >&2
   exit 1
 fi
+expected_live=$previous_sha
+
+# Repair requires a failed deployment with a blocked rollback.
+# A rejected repair leaves the previous candidate unchanged.
+if [[ $mode == --repair ]]; then
+  expected_live=$(awk -F '\t' -v old="$previous_sha" '
+    $1 == "C" || $1 == "I" { next }
+
+    NF == 4 && $1 == "A" && $4 == "STARTED" {
+      candidate=$3; state=1; next
+    }
+
+    NF == 4 && $1 == "F" && $4 == "DEPLOYMENT_FAILED" &&
+      state == 1 && "x"$3 == "x"candidate {
+      state=2; next
+    }
+
+    NF == 4 && $1 == "R" && $4 == "ROLLBACK_BLOCKED" &&
+      state == 2 && "x"$3 == "x"old {
+      state=3; next
+    }
+
+    NF == 4 && $1 == "A" && $4 == "REPAIR_STARTED" &&
+      state == 3 {
+      repair=$3; state=4; next
+    }
+
+    NF == 4 && $1 == "F" && state == 4 && "x"$3 == "x"repair {
+      if ($4 == "REPAIR_FAILED") {
+        candidate=repair; state=3; next
+      }
+      if ($4 == "REPAIR_REJECTED") {
+        state=3; next
+      }
+    }
+
+    { state=0 }
+
+    END {
+      if (state != 3) exit 1
+      print candidate
+    }
+  ' "$DEPLOY_LOG") || {
+    echo "Error: no eligible failed deployment." >&2
+    exit 1
+  }
+
+  [[ $expected_live =~ $SHA_PATTERN && $expected_live != "$previous_sha" ]] || exit 1
+fi
+
 live_status=0
-"$RUNNING_RELEASE_CHECK" "$previous_sha" || live_status=$?
+"$RUNNING_RELEASE_CHECK" "$expected_live" || live_status=$?
+
 if ((live_status != 3)); then
-  echo "Error: last deployment does not match the live images." >&2
+  echo "Error: deployment history does not match the live images." >&2
   exit 1
 fi
-"$DEPLOY_SCRIPT" --check-rollback "$previous_id"
+
+if [[ $mode == --repair ]]; then
+  "$DEPLOY_SCRIPT" --check-repair "$previous_id" "$expected_live"
+else
+  "$DEPLOY_SCRIPT" --check-rollback "$previous_id"
+fi
 
 write_smoke_credentials() (
   set -euo pipefail
@@ -151,13 +215,29 @@ write_smoke_credentials() (
 
 write_smoke_credentials
 
-append_event A "$IMAGE_SHA" STARTED
+if [[ $mode == --repair ]]; then
+  append_event A "$IMAGE_SHA" REPAIR_STARTED
+else
+  append_event A "$IMAGE_SHA" STARTED
+fi
 export ASCENDINGMONK_DEPLOY_LOCK_HELD=1
 status=0
-"$DEPLOY_SCRIPT" --forward "$IMAGE_SHA" "$2" || status=$?
+"$DEPLOY_SCRIPT" "$mode" "$IMAGE_SHA" "$2" || status=$?
 if ((status == 0)); then
   try_append_event S "$IMAGE_SHA" DEPLOYMENT_SUCCEEDED
   exit 0
+fi
+
+if [[ $mode == --repair ]]; then
+  reason=REPAIR_REJECTED
+
+  if ((status == 20)); then
+    reason=REPAIR_FAILED
+  fi
+
+  try_append_event F "$IMAGE_SHA" "$reason"
+  echo "Error: forward repair failed. Inspect the live release." >&2
+  exit 1
 fi
 
 try_append_event F "$IMAGE_SHA" DEPLOYMENT_FAILED

@@ -21,7 +21,7 @@ cp scripts/tests/postgres.fixture "$work/fixture.env"
 cd "$work"
 cat > running-release.sh <<'MOCK'
 #!/usr/bin/env bash
-if [[ "$scenario" != drift && $1 == "$old" ]]; then exit 3; fi
+if [[ "$scenario" != drift && $1 == "${live:-$old}" ]]; then exit 3; fi
 exit 0
 MOCK
 chmod +x deploy.sh running-release.sh
@@ -134,3 +134,55 @@ check recovery_log 1 "$new $old" ROLLBACK_SUCCEEDED
 grep -Fq 'Warning: could not record recovery deployment' output
 check changed 1 "$new" ROLLBACK_BLOCKED
 check recovery_failure 1 "$new $old" ROLLBACK_FAILED
+
+# Exercise forward repair using simulated deployment history.
+repair() {
+  local scenario=$1 status=0
+  export scenario
+  : > updates
+
+  bash deploy-with-rollback.sh "$2" "$digest" --repair \
+    < input > output 2>&1 || status=$?
+
+  if [[ $status != "$3" || $(cat updates) != "$4" ]]; then
+    cat output history updates
+    exit 1
+  fi
+
+  echo "PASS repair $1"
+}
+
+fix=cccccccccccccccccccccccccccccccccccccccc
+retry=dddddddddddddddddddddddddddddddddddddddd
+
+repair no_failure "$fix" 1 ''
+
+check changed 1 "$new" ROLLBACK_BLOCKED
+
+cp -r "releases/$new" "releases/$fix"
+cp -r "releases/$new" "releases/$retry"
+
+repair drift "$fix" 1 ''
+
+export live="$new"
+
+repair locked "$fix" 1 ''
+
+echo fixture > "releases/$fix/migrations/00003_pending.sql"
+
+repair pending "$fix" 1 ''
+grep -q REPAIR_REJECTED history
+
+rm "releases/$fix/migrations/00003_pending.sql"
+
+repair smoke "$fix" 1 "$fix"
+grep -q REPAIR_FAILED history
+
+live=$fix
+
+repair success "$retry" 0 "$retry"
+grep -q DEPLOYMENT_SUCCEEDED history
+
+live=$retry
+
+repair stale "$fix" 1 ''

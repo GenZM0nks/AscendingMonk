@@ -365,7 +365,9 @@ if [[ ${1:-} == --recover-id ]]; then
     echo "Usage: deploy.sh --recover-id <deployment ID>" >&2
     exit 2
   fi
-elif [[ ${1:-} == --forward && $# == 3 && $2 =~ ^[0-9a-f]{40}$ && $3 =~ ^[0-9a-f]{64}$ ]]; then
+elif [[ ( ${1:-} == --forward || ${1:-} == --repair ) &&
+        $# == 3 && $2 =~ ^[0-9a-f]{40}$ &&
+        $3 =~ ^[0-9a-f]{64}$ ]]; then
   if [[ ${ASCENDINGMONK_DEPLOY_LOCK_HELD:-0} != 1 ]]; then
     echo "Error: forward deployment requires the deployment wrapper." >&2
     exit 1
@@ -501,9 +503,9 @@ prepare_release "$3"
 trap - ERR
 
 # Reserve 20 for failures during application replacement or its checks.
-# Failed prerequisites and history writes require inspection, not rollback.
+# History write failures also require a recovery decision.
 update_started=0
-if ! deploy_application forward; then
+if ! deploy_application "${1#--}"; then
   if ((update_started)); then exit 20; fi
   exit 1
 fi
