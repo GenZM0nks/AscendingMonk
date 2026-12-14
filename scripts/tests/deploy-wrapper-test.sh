@@ -20,7 +20,14 @@ cp scripts/tests/postgres.fixture "$work/fixture.env"
 cd "$work"
 cat > running-release.sh <<'MOCK'
 #!/usr/bin/env bash
-if [[ "$scenario" != drift && $1 == "${live:-$old}" ]]; then exit 3; fi
+observed=${live:-$old}
+
+if [[ -s updates ]]; then
+  [[ "$scenario" != mixed ]] || exit 0
+  observed=$(tail -n 1 updates)
+fi
+
+if [[ "$scenario" != drift && $1 == "$observed" ]]; then exit 3; fi
 exit 0
 MOCK
 chmod +x deploy.sh running-release.sh
@@ -52,6 +59,7 @@ docker() {
         *'pull ascendingmonk nginx playwright') [[ "$scenario" != pull ]] ;;
         *'goose up') [[ "$scenario" != migration ]] || return 1; echo 2 >> versions ;;
         *'up -d --no-build --no-deps --pull never ascendingmonk nginx')
+          [[ "$scenario" != compose_early ]] || return 1
           echo "${IMAGE_SHA:?}" >> updates
           [[ "$scenario" != recovery_failure || "$IMAGE_SHA" != "$old" ]] ;;
         *'ps -q '*) echo "${!#}" ;;
@@ -212,7 +220,17 @@ repair pending "$fix" 1 ''
 grep -q REPAIR_REJECTED history
 
 rm "releases/$fix/migrations/00003_pending.sql"
+# Compose fails before replacing either container.
+repair compose_early "$fix" 1 ''
+tail -n 1 history | grep -q 'REPAIR_REJECTED$'
 
+# An unconfirmed replacement must not promote the repair.
+repair mixed "$fix" 1 "$fix"
+tail -n 1 history | grep -q 'REPAIR_REJECTED$'
+
+# Unexplained running image drift must still prevent repair.
+live=unknown repair drift_retry "$fix" 1 ''
+grep -q 'does not match the live images' output
 repair smoke "$fix" 1 "$fix"
 grep -q REPAIR_FAILED history
 

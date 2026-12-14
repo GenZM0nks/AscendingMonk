@@ -232,7 +232,13 @@ if [[ $mode == --repair ]]; then
   reason=REPAIR_REJECTED
 
   if ((status == 20)); then
-    reason=REPAIR_FAILED
+    # Only promote a repair confirmed on both containers.
+    live_status=0
+    "$RUNNING_RELEASE_CHECK" "$IMAGE_SHA" || live_status=$?
+
+    if ((live_status == 3)); then
+      reason=REPAIR_FAILED
+    fi
   fi
 
   try_append_event F "$IMAGE_SHA" "$reason"
