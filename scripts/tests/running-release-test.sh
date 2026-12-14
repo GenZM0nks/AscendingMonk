@@ -40,7 +40,9 @@ export sha
 
 check() {
   local status=0
-  scenario="$1" bash "$script" "$2" 2>/dev/null || status=$?
+  local scenario="$1"
+  export scenario
+  bash "$script" "$2" 2>/dev/null || status=$?
   if [[ "$status" != "$3" ]]; then
     echo "FAIL $1 expected $3, got $status" >&2
     exit 1

@@ -1,6 +1,42 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Check an already trusted release directory. This does not authorise deployment.
+release_compose() {
+  docker compose \
+    --project-name ascendingmonk-deploy \
+    --project-directory "$release_dir" \
+    --env-file "$postgres_env" \
+    -f "$release_dir/compose.postgres.yaml" \
+    -f "$release_dir/compose.prod.yaml" "$@"
+}
+
+check_release_config() {
+  local file
+  for file in "$release_dir/compose.postgres.yaml" "$release_dir/compose.prod.yaml" \
+    "$postgres_env" "$release_dir"/migrations/*.sql; do
+    if [[ ! -f "$file" || ! -s "$file" || -L "$file" ]]; then
+      echo "Error: missing or invalid release input: $file" >&2
+      return 1
+    fi
+  done
+
+  release_compose --profile migration --profile smoke config --quiet
+}
+
+if [[ ${1:-} == --check-config ]]; then
+  if [[ $# != 2 || ! $2 =~ ^[0-9a-f]{40}$ ]]; then
+    echo "Usage: deploy.sh --check-config <full commit SHA>" >&2
+    exit 2
+  fi
+  export IMAGE_SHA="$2"
+  release_dir="/opt/ascendingmonk-releases/$IMAGE_SHA"
+  postgres_env=/etc/ascendingmonk/postgres.env
+  check_release_config
+  echo "Compose configuration valid for $IMAGE_SHA"
+  exit 0
+fi
+
 DEPLOY_DIR=/opt/ascendingmonk-deploy
 COMPOSE_FILE="$DEPLOY_DIR/compose.prod.yaml"
 LOCK_FILE=/run/lock/ascendingmonk-deploy.lock
