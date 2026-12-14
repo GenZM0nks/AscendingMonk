@@ -44,6 +44,17 @@ jobs:
         with:
           go-version: '1.26'
 
+      - name: Run deployment and rollback regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          for suite in running-release deploy-config prepare-release deploy-schema \
+            deploy-migration deploy-application rollback-preflight operator-rollback deploy-wrapper
+          do
+            echo "Running $suite"
+            bash "scripts/tests/$suite-test.sh"
+          done
+
       - name: Create test database configuration
         run: |
           admin_password="$(openssl rand -hex 24)"
@@ -57,7 +68,7 @@ jobs:
           printf 'TEST_POSTGRES_ADMIN_PASSWORD=%s\nTEST_POSTGRES_PASSWORD=%s\n' \
             "$admin_password" "$test_password" > .env.test
 
-      - name: Run all tests
+      - name: Run Go tests
         run: bash scripts/run-go-tests.sh -v
 
       - name: Clean up test infrastructure
