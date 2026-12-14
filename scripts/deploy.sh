@@ -24,6 +24,68 @@ check_release_config() {
   release_compose --profile migration --profile smoke config --quiet
 }
 
+# Read-only preflight for an existing PostgreSQL deployment. Applied versions
+# must form a prefix of the release's ordered SQL versions.
+check_schema() {
+  local container=ascendingmonk-deploy-postgres-1
+  local health history path name version ordered
+  local -a versions=() applied=() available=()
+  health=$(docker inspect --type container --format '{{.State.Health.Status}}' "$container") || return 1
+  if [[ "$health" != healthy ]]; then
+    echo "Error: PostgreSQL is not healthy." >&2
+    return 1
+  fi
+
+  for path in "$release_dir"/migrations/*.sql; do
+    name=${path##*/}
+    if [[ ! -s "$path" || ! -f "$path" || -L "$path" ||
+          ! "$name" =~ ^0*([1-9][0-9]{0,17})_[a-zA-Z0-9_-]+\.sql$ ]]; then
+      echo "Error: invalid or missing SQL migration: $name" >&2
+      return 1
+    fi
+    versions+=("${BASH_REMATCH[1]}")
+  done
+  ordered=$(printf '%s\n' "${versions[@]}" | sort -nu) || return 1
+  mapfile -t available <<< "$ordered"
+  if (( ${#available[@]} != ${#versions[@]} )); then
+    echo "Error: duplicate migration version." >&2
+    return 1
+  fi
+
+  history=$(docker exec -e PGOPTIONS=--default_transaction_read_only=on "$container" \
+    psql -X -w -At -v ON_ERROR_STOP=1 -U ascendingmonk_migration -d ascendingmonk \
+    -c "SELECT CASE WHEN is_applied THEN version_id::text ELSE 'invalid' END
+        FROM migration.goose_db_version ORDER BY id") || return 1
+  mapfile -t applied <<< "$history"
+  if [[ ${applied[0]} != 0 ]]; then
+    echo "Error: missing Goose baseline." >&2
+    return 1
+  fi
+
+  local index=0
+  current_schema=0
+  for version in "${applied[@]:1}"; do
+    if [[ "$version" != "${available[index]:-missing}" ]]; then
+      echo "Error: applied Goose history does not match this release." >&2
+      return 1
+    fi
+    current_schema=$version
+    index=$((index + 1))
+  done
+  pending_count=$((${#available[@]} - index))
+  echo "PostgreSQL healthy. Schema: $current_schema. Pending migrations: $pending_count."
+}
+
+if [[ ${1:-} == --check-schema ]]; then
+  if [[ $# != 2 || ! $2 =~ ^[0-9a-f]{40}$ ]]; then
+    echo "Usage: deploy.sh --check-schema <full commit SHA>" >&2
+    exit 2
+  fi
+  release_dir="/opt/ascendingmonk-releases/$2"
+  check_schema
+  exit 0
+fi
+
 # Forward releases only. Recovery must use a previously verified local release.
 prepare_release() (
   set -euo pipefail
