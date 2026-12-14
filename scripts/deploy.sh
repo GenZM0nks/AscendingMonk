@@ -76,6 +76,99 @@ check_schema() {
   echo "PostgreSQL healthy. Schema: $current_schema. Pending migrations: $pending_count."
 }
 
+# Called under the deployment lock after release verification. Recovery must
+# never advance the schema, even if a selected release contains newer SQL.
+ensure_schema() {
+  local mode=${1:-}
+  case "$mode" in
+    check) check_schema || return 1; return 0 ;;
+    forward|recovery) ;;
+    *) echo "Error: unknown schema operation." >&2; return 2 ;;
+  esac
+
+  check_schema || return 1
+  if ((pending_count == 0)); then
+    return 0
+  fi
+  if [[ "$mode" == recovery || ${ASCENDINGMONK_RECOVERY:-0} == 1 ]]; then
+    echo "Error: recovery requires an already compatible schema." >&2
+    return 1
+  fi
+
+  release_compose run --rm --no-deps -T goose validate || return 1
+  if ! /usr/local/sbin/backup-postgres.sh; then
+    echo "Error: pre-migration backup failed. Goose up was not started." >&2
+    return 1
+  fi
+  if ! release_compose run --rm --no-deps -T goose up; then
+    echo "Error: migration failed. Inspect the schema before retrying." >&2
+    return 1
+  fi
+  check_schema || return 1
+  if ((pending_count != 0)); then
+    echo "Error: migrations remain pending after Goose up." >&2
+    return 1
+  fi
+}
+
+# The caller holds the deployment lock and has checked release eligibility.
+deploy_application() {
+  local mode=$1 service container_id actual expected
+  local registry=ghcr.io/genzm0nks/ascendingmonk-postgres
+  local attempt
+
+  check_release_config || return 1
+  case "$mode" in
+    check)
+      ensure_schema check || return 1
+      return 0
+      ;;
+    forward)
+      release_compose --profile smoke pull ascendingmonk nginx playwright || return 1
+      ;;
+    recovery)
+      # Recovery must work with retained images, even if GHCR is unavailable.
+      docker image inspect "$registry:sha-$IMAGE_SHA" "$registry-nginx:sha-$IMAGE_SHA" >/dev/null || return 1
+      ;;
+    *) return 2 ;;
+  esac
+
+  ensure_schema "$mode" || return 1
+  release_compose up -d --no-build --no-deps --pull never ascendingmonk nginx || return 1
+
+  for service in ascendingmonk nginx; do
+    container_id=$(release_compose ps -q "$service") || return 1
+    [[ -n "$container_id" && "$container_id" != *$'\n'* ]] || return 1
+    actual=$(docker inspect --type container --format '{{.State.Status}} {{.Config.Image}}' "$container_id") || return 1
+    expected=$registry
+    if [[ "$service" == nginx ]]; then
+      expected+=-nginx
+    fi
+    if [[ "$actual" != "running $expected:sha-$IMAGE_SHA" ]]; then
+      echo "Error: $service is not running the expected image." >&2
+      return 1
+    fi
+  done
+
+  for ((attempt = 1; attempt <= 12; attempt++)); do
+    if curl --fail --silent --show-error \
+      --resolve ascendingmonk.dk:443:127.0.0.1 \
+      --max-time 5 --output /dev/null https://ascendingmonk.dk/; then
+      break
+    fi
+    if ((attempt == 12)); then
+      echo "Error: application health check failed." >&2
+      return 1
+    fi
+    sleep 5
+  done
+
+  if [[ "$mode" == forward ]]; then
+    release_compose run --rm --no-deps -T --pull never playwright || return 1
+  fi
+  record_deployment
+}
+
 if [[ ${1:-} == --check-schema ]]; then
   if [[ $# != 2 || ! $2 =~ ^[0-9a-f]{40}$ ]]; then
     echo "Usage: deploy.sh --check-schema <full commit SHA>" >&2
@@ -147,14 +240,18 @@ if [[ ${1:-} == --prepare-release ]]; then
   exit 0
 fi
 
-if [[ ${1:-} == --check-config ]]; then
+if [[ ${1:-} == --check-config || ${1:-} == --check-release ]]; then
   if [[ $# != 2 || ! $2 =~ ^[0-9a-f]{40}$ ]]; then
-    echo "Usage: deploy.sh --check-config <full commit SHA>" >&2
+    echo "Usage: deploy.sh $1 <full commit SHA>" >&2
     exit 2
   fi
   export IMAGE_SHA="$2"
   release_dir="/opt/ascendingmonk-releases/$IMAGE_SHA"
   postgres_env=/etc/ascendingmonk/postgres.env
+  if [[ $1 == --check-release ]]; then
+    deploy_application check
+    exit 0
+  fi
   check_release_config
   echo "Compose configuration valid for $IMAGE_SHA"
   exit 0
