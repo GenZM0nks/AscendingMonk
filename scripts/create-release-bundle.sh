@@ -12,13 +12,23 @@ out=$2
 [[ $(git rev-parse --verify "$sha^{commit}") == "$sha" ]] || exit 1
 
 files=(compose.postgres.yaml compose.prod.yaml)
+declare -A seen_versions=()
 sql=$(git ls-tree -r --name-only "$sha" -- migrations/)
 while IFS= read -r path; do
     [[ $path == migrations/*.sql ]] || continue
-    if [[ ! $path =~ ^migrations/[0-9]+_[a-zA-Z0-9_-]+\.sql$ ]]; then
+    if [[ ! $path =~ ^migrations/0*([1-9][0-9]{0,17})_[a-zA-Z0-9_-]+\.sql$ ]]; then
         echo "Unexpected migration path: $path" >&2
         exit 1
     fi
+
+    version=${BASH_REMATCH[1]}
+
+    if [[ -n ${seen_versions[$version]:-} ]]; then
+        echo "Duplicate migration version: $version" >&2
+        exit 1
+    fi
+
+    seen_versions[$version]=1
     files+=("$path")
 done <<< "$sql"
 

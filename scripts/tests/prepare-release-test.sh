@@ -59,4 +59,31 @@ expect_status 0 "$sha" "$digest"
 echo '# local change' >> "$target/compose.prod.yaml"
 expect_status 1 "$sha" "$digest"
 grep -qx '# local change' "$target/compose.prod.yaml"
+
 echo "All seven preparation checks passed."
+
+# Use the disposable Git repository created above.
+check_version() {
+  local version=$1 expected=$2 path="migrations/${1}_fixture.sql"
+  echo 'SELECT 1;' > "$path"
+  git add -- "$path"
+  git -c user.name=Fixture -c user.email=test@example.invalid commit -qm "Test $version"
+
+  local commit
+  commit=$(git rev-parse HEAD)
+
+  if bash "$work/helper.sh" "$commit" "$work/out" > "$work/result" 2>&1; then
+    [[ $expected == valid ]]
+  else
+    [[ $expected != valid ]]
+    grep -Fq "$expected" "$work/result"
+  fi
+
+  git rm -q -- "$path"
+  echo "PASS migration version $version"
+}
+
+check_version 999999999999999999 valid
+check_version 1000000000000000000 'Unexpected migration path'
+check_version 00000 'Unexpected migration path'
+check_version 1 'Duplicate migration version'
