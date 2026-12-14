@@ -91,7 +91,7 @@ ensure_schema() {
   local mode=${1:-}
   case "$mode" in
     check) check_schema || return 1; return 0 ;;
-    forward|recovery) ;;
+    forward|repair|recovery) ;;
     *) echo "Error: unknown schema operation." >&2; return 2 ;;
   esac
 
@@ -99,8 +99,8 @@ ensure_schema() {
   if ((pending_count == 0)); then
     return 0
   fi
-  if [[ "$mode" == recovery || ${ASCENDINGMONK_RECOVERY:-0} == 1 ]]; then
-    echo "Error: recovery requires an already compatible schema." >&2
+  if [[ "$mode" != forward || ${ASCENDINGMONK_RECOVERY:-0} == 1 ]]; then
+    echo "Error: repair or recovery requires an already compatible schema." >&2
     return 1
   fi
 
@@ -132,7 +132,7 @@ deploy_application() {
       ensure_schema check || return 1
       return 0
       ;;
-    forward)
+    forward|repair)
       release_compose --profile smoke pull ascendingmonk nginx playwright || return 1
       ;;
     recovery)
@@ -173,7 +173,7 @@ deploy_application() {
     sleep 5
   done
 
-  if [[ "$mode" == forward ]]; then
+  if [[ "$mode" == forward || "$mode" == repair ]]; then
     release_compose run --rm --no-deps -T --pull never playwright || return 1
   fi
   record_deployment "${release_dir##*/}" "$current_schema" || return 1

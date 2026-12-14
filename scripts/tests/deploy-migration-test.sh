@@ -48,6 +48,9 @@ check pending check 0 check
 check unhealthy check 1 check
 check current forward 0 check
 check unhealthy forward 1 check
+check current repair 0 check
+check pending repair 1 check
+check unhealthy repair 1 check
 check recovery recovery 1 check
 check validate forward 1 "check validate"
 check backup forward 1 "check validate backup"
