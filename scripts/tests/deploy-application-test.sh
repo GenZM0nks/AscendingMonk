@@ -11,6 +11,8 @@ current_schema=2
 export current_schema
 IMAGE_SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
+export release_dir="./$IMAGE_SHA"
+
 step() {
   echo "$1" >> "$work/events"
   [[ "$scenario" != "$1" ]]

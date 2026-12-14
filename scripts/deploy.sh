@@ -168,7 +168,7 @@ deploy_application() {
     release_compose run --rm --no-deps -T --pull never playwright || return 1
   fi
   update_started=0
-  record_deployment "$IMAGE_SHA" "$current_schema"
+  record_deployment "${release_dir##*/}" "$current_schema"
 }
 
 if [[ ${1:-} == --check-schema ]]; then
@@ -263,6 +263,17 @@ DEPLOY_DIR=/opt/ascendingmonk-deploy
 LOCK_FILE=/run/lock/ascendingmonk-deploy.lock
 DEPLOY_LOG=/var/log/ascendingmonk/deployments.log
 
+# Ordinary releases share a commit. Only the original cutover may mix commits.
+# One administrator-verified B line records the image, configuration and schema.
+release_pair_allowed() {
+  [[ $1 =~ ^[0-9a-f]{40}$ && $2 =~ ^[0-9a-f]{40}$ && $3 =~ ^[1-9][0-9]*$ ]] || return 1
+  if [[ "$1" == "$2" ]]; then return 0; fi
+  local expected baseline
+  printf -v expected 'B\t%s\t%s\t%s' "$1" "$2" "$3"
+  baseline=$(awk -F '\t' '$1 == "B" { print }' "$DEPLOY_LOG") || return 1
+  [[ "$baseline" == "$expected" ]]
+}
+
 # A D line alone can describe SQLite. Require one matching PostgreSQL record.
 # P <deployment ID> <image SHA> <configuration SHA> <Goose version>
 check_rollback() {
@@ -275,7 +286,7 @@ check_rollback() {
     END {
       if (deployments != 1 || records != 1 || fields != 5 ||
           "x" image != "x" release || image !~ /^[0-9a-f]+$/ || length(image) != 40 ||
-          "x" config != "x" image || schema !~ /^[1-9][0-9]*$/) exit 1
+          config !~ /^[0-9a-f]+$/ || length(config) != 40 || schema !~ /^[1-9][0-9]*$/) exit 1
       print image, config, schema
     }
   ' "$DEPLOY_LOG") || {
@@ -283,6 +294,10 @@ check_rollback() {
     return 1
   }
   read -r IMAGE_SHA config_sha recorded_schema <<< "$metadata"
+  if ! release_pair_allowed "$IMAGE_SHA" "$config_sha" "$recorded_schema"; then
+    echo "Error: unverified configuration for deployment $1." >&2
+    return 1
+  fi
   export IMAGE_SHA
   release_dir="/opt/ascendingmonk-releases/$config_sha"
   postgres_env=/etc/ascendingmonk/postgres.env
@@ -385,7 +400,8 @@ record_deployment() {
     "$deployment_id" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$IMAGE_SHA"
   # Only the verified PostgreSQL path supplies configuration and schema.
   if (( $# > 0 )); then
-    [[ $# == 2 && $1 == "$IMAGE_SHA" && $2 =~ ^[1-9][0-9]*$ ]] || return 1
+    [[ $# == 2 ]] || return 1
+    release_pair_allowed "$IMAGE_SHA" "$1" "$2" || return 1
     printf -v record '%s\nP\t%s\t%s\t%s\t%s' \
       "$record" "$deployment_id" "$IMAGE_SHA" "$1" "$2"
   fi

@@ -93,3 +93,19 @@ bash rollback.sh list > output
 grep -q 'DEPLOY_ID 22' output
 grep -q 'preserved' output
 echo 'PASS legacy history and comments'
+
+# Rehearse a cutover recovery without modifying the original legacy records.
+config=cccccccccccccccccccccccccccccccccccccccc
+mv "$target" "$config"
+sed -i "s/$target\t$target/$target\t$config/" original
+check unregistered 1 '' deploy 23
+printf 'B\t%s\t%s\t1\n' "$target" "$config" >> original
+check wrong_schema 1 '' deploy 23
+sed -i '$d' original
+printf 'B\t%s\t%s\t2\n' "$target" "$config" >> original
+check cutover 0 "$target" deploy 23
+grep -Fxq "$(printf 'P\t26\t%s\t%s\t2' "$target" "$config")" history
+bash deploy.sh --check-rollback 26
+echo 'PASS recovered release retains both SHAs'
+printf 'B\t%s\t%s\t2\n' "$target" "$config" >> original
+check duplicate_baseline 1 '' deploy 23

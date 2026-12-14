@@ -19,7 +19,7 @@ for file in fixture.env "$IMAGE_SHA/compose.postgres.yaml" "$IMAGE_SHA/compose.p
 done
 printf 'D\t22\tdate\t%s\nC\t22\t1\tdate\tADD\tkeep\n' "$IMAGE_SHA" > history
 cp history original
-sed -n -e '/^require_healthy_log() {$/,/^}$/p' -e '/^record_deployment() {$/,/^}$/p' check.sh > functions.sh
+sed -n -e '/^release_pair_allowed() {$/,/^}$/p' -e '/^require_healthy_log() {$/,/^}$/p' -e '/^record_deployment() {$/,/^}$/p' check.sh > functions.sh
 # shellcheck source=/dev/null
 source ./functions.sh
 export DEPLOY_LOG IMAGE_SHA
