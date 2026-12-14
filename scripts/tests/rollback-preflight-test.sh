@@ -4,16 +4,19 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-sed -e 's|/opt/ascendingmonk-releases/|./|g' \
+sed -e 's|/opt/ascendingmonk-deploy|.|g' \
+    -e 's|/opt/ascendingmonk-releases/|./|g' \
     -e 's|/etc/ascendingmonk/postgres.env|./fixture.env|g' \
     -e 's|/var/log/ascendingmonk/deployments.log|./history|g' \
     scripts/deploy.sh > "$work/check.sh"
+cp -r scripts/lib "$work/"
+cp scripts/tests/postgres.fixture "$work/fixture.env"
 cd "$work"
 IMAGE_SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 DEPLOY_LOG=./history
 unset ASCENDINGMONK_RECOVERY
 mkdir -p "$IMAGE_SHA/migrations"
-for file in fixture.env "$IMAGE_SHA/compose.postgres.yaml" "$IMAGE_SHA/compose.prod.yaml" \
+for file in "$IMAGE_SHA/compose.postgres.yaml" "$IMAGE_SHA/compose.prod.yaml" \
     "$IMAGE_SHA/migrations/00001_first.sql" "$IMAGE_SHA/migrations/00002_second.sql"; do
   echo fixture > "$file"
 done

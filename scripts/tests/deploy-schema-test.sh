@@ -6,7 +6,12 @@ cd "$(dirname "$0")/../.."
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-sed 's|/opt/ascendingmonk-releases/|./|g' scripts/deploy.sh > "$work/check.sh"
+sed -e 's|/opt/ascendingmonk-deploy|.|g' \
+    -e 's|/etc/ascendingmonk/postgres.env|./fixture.env|g' \
+    -e 's|/opt/ascendingmonk-releases/|./|g' \
+    scripts/deploy.sh > "$work/check.sh"
+cp -r scripts/lib "$work/"
+cp scripts/tests/postgres.fixture "$work/fixture.env"
 cd "$work"
 mkdir -p "$sha/migrations"
 echo 'SELECT 1;' > "$sha/migrations/00001_first.sql"
@@ -16,6 +21,7 @@ docker() {
   case "$1" in
     inspect) echo "$mock_health" ;;
     exec)
+      [[ "$*" == *" -U ascendingmonk_migrator -d ascendingmonk_test "* ]] || return 1
       [[ "$*" == *default_transaction_read_only=on* && "$mock_history" != fail ]] || return 1
       printf '%s\n' "$mock_history"
       ;;
@@ -36,6 +42,14 @@ check() {
 }
 
 check current healthy $'0\n1\n2' 0 'Schema: 2. Pending migrations: 0.'
+
+cp fixture.env valid.env
+
+printf '\nPOSTGRES_DB=duplicate\n' >> fixture.env
+check invalid_config healthy $'0\n1\n2' 1
+
+mv valid.env fixture.env
+
 check pending healthy $'0\n1' 0 'Schema: 1. Pending migrations: 1.'
 check unhealthy unhealthy 0 1
 check unavailable healthy fail 1

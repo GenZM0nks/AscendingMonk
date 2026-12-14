@@ -19,7 +19,17 @@ cleanup() {
   release_compose down --volumes || echo "Check temporary project $project" >&2
   rm -rf -- "$work"
 }
-touch "$work/test.env"
+postgres_env="$work/test.env"
+
+cat > "$postgres_env" <<'ENV'
+POSTGRES_DB=ascendingmonk
+POSTGRES_USER=fixture_admin
+POSTGRES_PASSWORD=fixture
+MIGRATION_DB_USER=ascendingmonk_migration
+MIGRATION_DB_PASSWORD=fixture
+APP_DB_USER=fixture_app
+APP_DB_PASSWORD=fixture
+ENV
 trap cleanup EXIT
 release_compose up -d --wait postgres
 db=$(release_compose ps -q postgres)
@@ -54,6 +64,7 @@ sql -c "INSERT INTO public.pages(title,url,content) VALUES ('fixture','https://e
 # Use only the two reviewed functions. Redirect their database and backup targets.
 sed -n -e '/^check_schema() {$/,/^}$/p' -e '/^ensure_schema() {$/,/^}$/p' scripts/deploy.sh |
   sed -e "s/ascendingmonk-deploy-postgres-1/$db/" \
+      -e 's|/opt/ascendingmonk-deploy/lib/postgres-env.sh|scripts/lib/postgres-env.sh|g' \
       -e 's|/usr/local/sbin/backup-postgres.sh|backup_fixture|' > "$work/functions.sh"
 # shellcheck source=/dev/null
 source "$work/functions.sh"

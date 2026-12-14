@@ -16,6 +16,8 @@ for script in deploy deploy-with-rollback; do
       -e "/^prepare_release() (/,/^)$/c\\prepare_release() { [[ \"\$scenario\" != prepare ]] || return 20; }" \
       "scripts/$script.sh" > "$work/$script.sh"
 done
+cp -r scripts/lib "$work/"
+cp scripts/tests/postgres.fixture "$work/fixture.env"
 cd "$work"
 cat > running-release.sh <<'MOCK'
 #!/usr/bin/env bash
@@ -27,7 +29,6 @@ export old=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 new=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 digest=$(printf '%064d' 0)
 touch docker-cutover-complete
-echo fixture > fixture.env
 for sha in "$old" "$new"; do
   mkdir -p "releases/$sha/migrations"
   for file in compose.postgres.yaml compose.prod.yaml migrations/00001_first.sql; do

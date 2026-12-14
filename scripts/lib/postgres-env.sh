@@ -129,3 +129,9 @@ load_postgres_env() {
         export "$name=${values[$name]}"
     done
 }
+
+# Return only the validated database and migration role.
+postgres_target() (
+    load_postgres_env "$1" postgres || exit 1
+    printf '%s %s\n' "$POSTGRES_DB" "$MIGRATION_DB_USER"
+)

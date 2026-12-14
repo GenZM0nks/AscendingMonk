@@ -2,14 +2,15 @@
 set -euo pipefail
 
 # Check an already trusted release directory. This does not authorise deployment.
-release_compose() {
+release_compose() (
+  unset POSTGRES_DB MIGRATION_DB_USER
   docker compose \
     --project-name ascendingmonk-deploy \
     --project-directory "$release_dir" \
     --env-file "$postgres_env" \
     -f "$release_dir/compose.postgres.yaml" \
     -f "$release_dir/compose.prod.yaml" "$@"
-}
+)
 
 check_release_config() {
   local file
@@ -27,6 +28,14 @@ check_release_config() {
 # Read-only preflight for an existing PostgreSQL deployment. Applied versions
 # must form a prefix of the release's ordered SQL versions.
 check_schema() {
+  local target database role
+
+  # shellcheck source=scripts/lib/postgres-env.sh
+  source /opt/ascendingmonk-deploy/lib/postgres-env.sh || return 1
+
+  target=$(postgres_target "$postgres_env") || return 1
+  read -r database role <<< "$target" || return 1
+
   local container=ascendingmonk-deploy-postgres-1
   local health history path name version ordered
   local -a versions=() applied=() available=()
@@ -53,7 +62,7 @@ check_schema() {
   fi
 
   history=$(docker exec -e PGOPTIONS=--default_transaction_read_only=on "$container" \
-    psql -X -w -At -v ON_ERROR_STOP=1 -U ascendingmonk_migration -d ascendingmonk \
+    psql -X -w -At -v ON_ERROR_STOP=1 -U "$role" -d "$database" \
     -c "SELECT CASE WHEN is_applied THEN version_id::text ELSE 'invalid' END
         FROM migration.goose_db_version ORDER BY id") || return 1
   mapfile -t applied <<< "$history"
@@ -177,6 +186,7 @@ if [[ ${1:-} == --check-schema ]]; then
     exit 2
   fi
   release_dir="/opt/ascendingmonk-releases/$2"
+  postgres_env=/etc/ascendingmonk/postgres.env
   check_schema
   exit 0
 fi

@@ -12,6 +12,8 @@ for script in rollback deploy; do
       -e 's|/var/log/ascendingmonk/deployments.log|./history|g' \
       "scripts/$script.sh" > "$work/$script.sh"
 done
+cp -r scripts/lib "$work/"
+cp scripts/tests/postgres.fixture "$work/fixture.env"
 cd "$work"
 cat > running-release.sh <<'MOCK'
 #!/usr/bin/env bash
@@ -22,7 +24,7 @@ chmod +x deploy.sh running-release.sh
 target=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 export live=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 mkdir -p "$target/migrations"
-for file in fixture.env "$target/compose.postgres.yaml" "$target/compose.prod.yaml" \
+for file in "$target/compose.postgres.yaml" "$target/compose.prod.yaml" \
     "$target/migrations/00001_first.sql" "$target/migrations/00002_second.sql"; do
   echo fixture > "$file"
 done

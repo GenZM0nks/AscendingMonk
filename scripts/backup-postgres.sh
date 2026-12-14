@@ -3,8 +3,13 @@ set -Eeuo pipefail
 umask 077
 
 container=ascendingmonk-deploy-postgres-1
-database=ascendingmonk
-role=ascendingmonk_migration
+
+# shellcheck source=scripts/lib/postgres-env.sh
+source /opt/ascendingmonk-deploy/lib/postgres-env.sh
+
+target=$(postgres_target /etc/ascendingmonk/postgres.env)
+read -r database role <<< "$target"
+
 directory=/var/backups/ascendingmonk-postgres
 lock=/run/lock/ascendingmonk-postgres-backup.lock
 
