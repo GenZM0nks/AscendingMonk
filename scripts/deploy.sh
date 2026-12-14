@@ -176,8 +176,8 @@ deploy_application() {
   if [[ "$mode" == forward ]]; then
     release_compose run --rm --no-deps -T --pull never playwright || return 1
   fi
+  record_deployment "${release_dir##*/}" "$current_schema" || return 1
   update_started=0
-  record_deployment "${release_dir##*/}" "$current_schema"
 }
 
 if [[ ${1:-} == --check-schema ]]; then

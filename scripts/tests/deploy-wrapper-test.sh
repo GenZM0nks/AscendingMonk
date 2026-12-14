@@ -12,7 +12,7 @@ for script in deploy deploy-with-rollback; do
       -e 's|/var/log/ascendingmonk/deployments.log|./history|g' \
       -e 's|/run/lock/ascendingmonk-deploy.lock|./lock|g' \
       -e 's|/usr/local/sbin/backup-postgres.sh|backup_fixture|g' \
-      -e "/^  if ! printf .*record/ s/if ! printf/if [[ \$scenario == recovery_log ]] || ! printf/" \
+      -e "/^  if ! printf .*record/ s/if ! printf/if [[ \$scenario == recovery_log || ( \$scenario == history_* \&\& \$IMAGE_SHA != \$old ) ]] || ! printf/" \
       -e "/^prepare_release() (/,/^)$/c\\prepare_release() { [[ \"\$scenario\" != prepare ]] || return 20; }" \
       "scripts/$script.sh" > "$work/$script.sh"
 done
@@ -56,7 +56,7 @@ docker() {
           echo "${IMAGE_SHA:?}" >> updates
           [[ "$scenario" != recovery_failure || "$IMAGE_SHA" != "$old" ]] ;;
         *'ps -q '*) echo "${!#}" ;;
-        *' playwright') [[ "$scenario" == success ]] ;;
+        *' playwright') [[ "$scenario" == success || "$scenario" == history_* ]] ;;
         *) echo forbidden >> updates; return 1 ;;
       esac ;;
     *) return 1 ;;
@@ -73,7 +73,7 @@ check() {
     printf 'P\t22\t%s\t%s\t1\n' "$old" "$old" >> history
   fi
   case "$scenario" in
-    backup|migration|changed) echo fixture > "$sql" ;;
+    backup|migration|changed|history_changed) echo fixture > "$sql" ;;
     *) rm -f "$sql" ;;
   esac
   : > updates
@@ -124,6 +124,12 @@ check pull 1 '' DEPLOYMENT_FAILED
 check backup 1 '' DEPLOYMENT_FAILED
 check migration 1 '' DEPLOYMENT_FAILED
 check smoke 1 "$new $old" ROLLBACK_SUCCEEDED
+check history_write 1 "$new $old" ROLLBACK_SUCCEEDED
+grep -Fq 'Error: could not record successful deployment' output
+
+check history_changed 1 "$new" ROLLBACK_BLOCKED
+grep -Fq 'Error: could not record successful deployment' output
+
 check recovery_log 1 "$new $old" ROLLBACK_SUCCEEDED
 grep -Fq 'Warning: could not record recovery deployment' output
 check changed 1 "$new" ROLLBACK_BLOCKED
