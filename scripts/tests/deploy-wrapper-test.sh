@@ -7,7 +7,6 @@ trap 'rm -rf -- "$work"' EXIT
 for script in deploy deploy-with-rollback; do
   sed -e 's|/opt/ascendingmonk-deploy|.|g' \
       -e 's|/opt/ascendingmonk-releases|./releases|g' \
-      -e 's|/etc/ascendingmonk/prod-secrets.env|./smoke.env|g' \
       -e 's|/etc/ascendingmonk/postgres.env|./fixture.env|g' \
       -e 's|/var/log/ascendingmonk/deployments.log|./history|g' \
       -e 's|/run/lock/ascendingmonk-deploy.lock|./lock|g' \
@@ -43,7 +42,18 @@ for sha in "$old" "$new"; do
 done
 flock() { [[ "$scenario" != locked ]]; }
 backup_fixture() { [[ "$scenario" != backup ]]; }
-curl() { return 0; }
+# Fail the new release's health check, but allow recovery of the old one.
+curl() {
+  [[ "$IMAGE_SHA" != "$old" ]] || return 0
+
+  case "$scenario" in
+    readonly_log) chmod 400 history ;;
+    health|changed|recovery_log|recovery_failure|mixed) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+
+sleep() { :; }
 docker() {
   case "$1" in
     inspect)
@@ -56,20 +66,13 @@ docker() {
     compose)
       case "$*" in
         *'config --quiet'|*'goose validate') return 0 ;;
-        *'pull ascendingmonk nginx playwright') [[ "$scenario" != pull ]] ;;
+        *'pull ascendingmonk nginx') [[ "$scenario" != pull ]] ;;
         *'goose up') [[ "$scenario" != migration ]] || return 1; echo 2 >> versions ;;
         *'up -d --no-build --no-deps --pull never ascendingmonk nginx')
           [[ "$scenario" != compose_early ]] || return 1
           echo "${IMAGE_SHA:?}" >> updates
           [[ "$scenario" != recovery_failure || "$IMAGE_SHA" != "$old" ]] ;;
         *'ps -q '*) echo "${!#}" ;;
-        *' playwright')
-          if [[ "$scenario" == readonly_log ]]; then
-            chmod 400 history
-            return
-          fi
-          [[ "$scenario" == success || "$scenario" == history_* ]]
-          ;;
         *) echo forbidden >> updates; return 1 ;;
       esac ;;
     *) return 1 ;;
@@ -86,7 +89,7 @@ mv() {
   command mv "$@"
 }
 
-export -f flock backup_fixture curl docker mv
+export -f flock backup_fixture curl sleep docker mv
 unset ASCENDINGMONK_RECOVERY ASCENDINGMONK_DEPLOY_LOCK_HELD
 check() {
   local scenario=$1 expected=$2 status=0 sql="releases/$new/migrations/00002_next.sql"
@@ -101,33 +104,8 @@ check() {
     *) rm -f "$sql" ;;
   esac
   : > updates
-  echo original > smoke.env
-
-  local password="fixture \$HOME \"quoted\" # test"
-
-  [[ $scenario != empty ]] || password=''
-
-  printf '%s\0%s\0' fixture "$password" > input
-
-  if [[ $scenario == truncated ]]; then
-    printf 'fixture\0partial' > input
-  fi
-
   bash deploy-with-rollback.sh "$new" "$digest" \
-    < input > output 2>&1 || status=$?
-
-  case "$scenario" in
-    empty|truncated|locked)
-      grep -qx original smoke.env
-      ;;
-    success)
-      grep -Fxq 'TEST_USERNAME="fixture"' smoke.env
-      # Verify literal dollar signs without shell expansion.
-      # shellcheck disable=SC2016
-      grep -Fxq 'TEST_PASSWORD="fixture $$HOME \"quoted\" # test"' smoke.env
-      grep -Fxq 'BASE_URL=https://ascendingmonk.dk' smoke.env
-      ;;
-  esac
+    < /dev/null > output 2>&1 || status=$?
   if [[ "$status" != "$expected" || "$(paste -sd ' ' updates)" != "$3" ]] ||
       ! grep -q "$4" history; then
     cat output history updates
@@ -137,8 +115,6 @@ check() {
   echo "PASS $scenario"
 }
 
-check empty 1 '' '^D'
-check truncated 1 '' '^D'
 check success 0 "$new" DEPLOYMENT_SUCCEEDED
 check legacy 1 '' '^D'
 check drift 1 '' '^D'
@@ -147,7 +123,7 @@ check prepare 1 '' DEPLOYMENT_FAILED
 check pull 1 '' DEPLOYMENT_FAILED
 check backup 1 '' DEPLOYMENT_FAILED
 check migration 1 '' DEPLOYMENT_FAILED
-check smoke 1 "$new $old" ROLLBACK_SUCCEEDED
+check health 1 "$new $old" ROLLBACK_SUCCEEDED
 check history_write 1 "$new $old" ROLLBACK_SUCCEEDED
 grep -Fq 'Error: could not record successful deployment' output
 # The failed release must not appear in successful deployment metadata.
@@ -188,7 +164,7 @@ repair() {
   : > updates
 
   bash deploy-with-rollback.sh "$2" "$digest" --repair \
-    < input > output 2>&1 || status=$?
+    < /dev/null > output 2>&1 || status=$?
 
   if [[ $status != "$3" || $(cat updates) != "$4" ]]; then
     cat output history updates
@@ -231,7 +207,7 @@ tail -n 1 history | grep -q 'REPAIR_REJECTED$'
 # Unexplained running image drift must still prevent repair.
 live=unknown repair drift_retry "$fix" 1 ''
 grep -q 'does not match the live images' output
-repair smoke "$fix" 1 "$fix"
+repair health "$fix" 1 "$fix"
 grep -q REPAIR_FAILED history
 
 live=$fix

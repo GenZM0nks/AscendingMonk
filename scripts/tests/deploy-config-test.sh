@@ -14,8 +14,6 @@ sed -e 's|/opt/ascendingmonk-releases/|./|g' \
     -e 's|/etc/ascendingmonk/postgres.env|./postgres.env|g' \
     scripts/deploy.sh > "$work/check.sh"
 cd "$work"
-sed -i 's|/etc/ascendingmonk/prod-secrets.env|./smoke.env|' "$sha/compose.prod.yaml"
-echo 'BASE_URL=https://example.invalid' > "$sha/smoke.env"
 cat > postgres.env <<'ENV'
 POSTGRES_DB=fixture
 POSTGRES_USER=fixture

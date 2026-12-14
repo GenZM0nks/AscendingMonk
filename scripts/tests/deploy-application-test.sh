@@ -26,11 +26,10 @@ sleep() { :; }
 
 release_compose() {
   case "$*" in
-    '--profile smoke pull ascendingmonk nginx playwright') step pull ;;
+    'pull ascendingmonk nginx') step pull ;;
     'up -d --no-build --no-deps --pull never ascendingmonk nginx') step update ;;
     'ps -q ascendingmonk') echo aabbcc112233 ;;
     'ps -q nginx') echo ddeeff445566 ;;
-    'run --rm --no-deps -T --pull never playwright') step smoke ;;
     *) echo unexpected >> "$work/events"; return 1 ;;
   esac
 }
@@ -68,17 +67,16 @@ check() {
 
 check preview check 0 'config schema'
 check schema check 1 'config schema'
-check success forward 0 'config pull schema update health smoke record'
-check success repair 0 'config pull schema update health smoke record'
+check success forward 0 'config pull schema update health record'
+check success repair 0 'config pull schema update health record'
 check schema repair 1 'config pull schema'
-check smoke repair 1 'config pull schema update health smoke'
+check health repair 1 'config pull schema update health'
 check config forward 1 'config'
 check pull forward 1 'config pull'
 check schema forward 1 'config pull schema'
 check update forward 1 'config pull schema update'
 check mismatch forward 1 'config pull schema update'
 check health forward 1 'config pull schema update health'
-check smoke forward 1 'config pull schema update health smoke'
-check record forward 1 'config pull schema update health smoke record'
+check record forward 1 'config pull schema update health record'
 check cached recovery 1 'config cached'
 check recovery recovery 0 'config cached schema update health record'
