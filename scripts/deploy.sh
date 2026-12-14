@@ -24,6 +24,67 @@ check_release_config() {
   release_compose --profile migration --profile smoke config --quiet
 }
 
+# Forward releases only. Recovery must use a previously verified local release.
+prepare_release() (
+  set -euo pipefail
+  umask 077
+  local repository=https://github.com/GenZM0nks/AscendingMonk.git
+  local helper=/opt/ascendingmonk-deploy/create-release-bundle.sh
+  local work archive target="$release_dir"
+  work=$(mktemp -d "$release_root/.prepare.XXXXXXXX")
+  trap 'rm -rf -- "$work"' EXIT
+  export GIT_TERMINAL_PROMPT=0
+
+  git -c credential.helper= clone --quiet --depth 1 --no-tags --no-checkout \
+    --single-branch --filter=blob:none --branch main "$repository" "$work/repo"
+  if [[ $(git -C "$work/repo" rev-parse HEAD) != "$IMAGE_SHA" ]]; then
+    echo "Error: requested release is not the current main commit." >&2
+    exit 1
+  fi
+
+  # Execute only the administrator-installed helper, never the fetched copy.
+  (cd "$work/repo" && bash "$helper" "$IMAGE_SHA" "$work/out")
+  archive="$work/out/ascendingmonk-$IMAGE_SHA.tar"
+  printf '%s  %s\n' "$1" "$archive" | sha256sum --check --status || {
+    echo "Error: local bundle differs from the verified delivery artifact." >&2
+    exit 1
+  }
+
+  release_dir="$work/release"
+  mkdir "$release_dir"
+  tar -xf "$archive" -C "$release_dir"
+  chmod 755 "$release_dir" "$release_dir/migrations"
+  chmod 644 "$release_dir"/*.yaml "$release_dir"/migrations/*.sql
+  check_release_config
+
+  if [[ -e "$target" || -L "$target" ]]; then
+    if [[ ! -d "$target" || -L "$target" ]] ||
+      ! diff -qr --no-dereference "$release_dir" "$target" >/dev/null; then
+      echo "Error: existing release differs. Refusing to overwrite it." >&2
+      exit 1
+    fi
+    echo "Release already prepared: $IMAGE_SHA"
+  else
+    mv -T -- "$release_dir" "$target"
+    echo "Prepared release: $IMAGE_SHA"
+  fi
+)
+
+if [[ ${1:-} == --prepare-release ]]; then
+  if [[ $# != 3 || ! $2 =~ ^[0-9a-f]{40}$ || ! $3 =~ ^[0-9a-f]{64}$ ]]; then
+    echo "Usage: deploy.sh --prepare-release <full commit SHA> <bundle SHA-256>" >&2
+    exit 2
+  fi
+  export IMAGE_SHA="$2"
+  release_root=/opt/ascendingmonk-releases
+  release_dir="$release_root/$IMAGE_SHA"
+  postgres_env=/etc/ascendingmonk/postgres.env
+  exec 9>/run/lock/ascendingmonk-deploy.lock
+  flock -n 9 || { echo "Deployment lock unavailable" >&2; exit 1; }
+  prepare_release "$3"
+  exit 0
+fi
+
 if [[ ${1:-} == --check-config ]]; then
   if [[ $# != 2 || ! $2 =~ ^[0-9a-f]{40}$ ]]; then
     echo "Usage: deploy.sh --check-config <full commit SHA>" >&2
