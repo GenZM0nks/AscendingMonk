@@ -12,6 +12,7 @@ for script in deploy deploy-with-rollback; do
       -e 's|/var/log/ascendingmonk/deployments.log|./history|g' \
       -e 's|/run/lock/ascendingmonk-deploy.lock|./lock|g' \
       -e 's|/usr/local/sbin/backup-postgres.sh|backup_fixture|g' \
+      -e "/^  if ! printf .*record/ s/if ! printf/if [[ \$scenario == recovery_log ]] || ! printf/" \
       -e "/^prepare_release() (/,/^)$/c\\prepare_release() { [[ \"\$scenario\" != prepare ]] || return 20; }" \
       "scripts/$script.sh" > "$work/$script.sh"
 done
@@ -122,5 +123,7 @@ check pull 1 '' DEPLOYMENT_FAILED
 check backup 1 '' DEPLOYMENT_FAILED
 check migration 1 '' DEPLOYMENT_FAILED
 check smoke 1 "$new $old" ROLLBACK_SUCCEEDED
+check recovery_log 1 "$new $old" ROLLBACK_SUCCEEDED
+grep -Fq 'Warning: could not record recovery deployment' output
 check changed 1 "$new" ROLLBACK_BLOCKED
 check recovery_failure 1 "$new $old" ROLLBACK_FAILED

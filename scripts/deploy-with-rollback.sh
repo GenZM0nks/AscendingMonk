@@ -173,7 +173,7 @@ if ! "$DEPLOY_SCRIPT" --check-rollback "$previous_id"; then
   exit 1
 fi
 try_append_event R "$previous_sha" ROLLBACK_STARTED
-if "$DEPLOY_SCRIPT" --recover-id "$previous_id"; then
+if ASCENDINGMONK_RECOVERY=1 "$DEPLOY_SCRIPT" --recover-id "$previous_id"; then
   try_append_event R "$previous_sha" ROLLBACK_SUCCEEDED
   echo "Previous release restored. Requested deployment failed." >&2
 else
