@@ -306,19 +306,17 @@ if [[ ${1:-} == --check-rollback ]]; then
   exit 0
 fi
 
-if [[ $# -ne 1 ]]; then
-  echo "Usage: deploy.sh <40-character Git commit SHA>" >&2
+if [[ ${1:-} == --recover-id ]]; then
+  if [[ $# != 2 || ! $2 =~ ^[1-9][0-9]*$ ]]; then
+    echo "Usage: deploy.sh --recover-id <deployment ID>" >&2
+    exit 2
+  fi
+elif [[ $# == 1 && $1 =~ ^[0-9a-f]{40}$ ]]; then
+  export IMAGE_SHA="$1"
+else
+  echo "Error: expected a full commit SHA or --recover-id <deployment ID>." >&2
   exit 2
 fi
-
-IMAGE_SHA="$1"
-
-if [[ ! "$IMAGE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
-  echo "Error: release must be a 40-character lowercase hexadecimal SHA." >&2
-  exit 2
-fi
-
-export IMAGE_SHA
 
 require_healthy_log() {
   if [[ ! -f "$DEPLOY_LOG" ]]; then
@@ -421,6 +419,13 @@ record_deployment() {
 
   echo "Recorded successful deployment as DEPLOY_ID $deployment_id."
 }
+
+if [[ $1 == --recover-id ]]; then
+  require_healthy_log
+  check_rollback "$2"
+  deploy_application recovery
+  exit 0
+fi
 
 if [[ "${ASCENDINGMONK_RECOVERY:-0}" != "1" ]]; then
   require_healthy_log
