@@ -81,6 +81,15 @@ check_schema() {
     current_schema=$version
     index=$((index + 1))
   done
+
+  # Repair requires the recorded schema to precede the current schema.
+  if [[ -n ${1:-} ]]; then
+    if [[ "$current_schema" == "$1" ]] || ! grep -Fxq -- "$1" <<< "$history"; then
+      echo "Error: schema has not advanced from the recorded version." >&2
+      return 1
+    fi
+  fi
+
   pending_count=$((${#available[@]} - index))
   echo "PostgreSQL healthy. Schema: $current_schema. Pending migrations: $pending_count."
 }
@@ -308,10 +317,24 @@ check_rollback() {
     echo "Error: unverified configuration for deployment $1." >&2
     return 1
   fi
+
+  # Repair checks the failed release against the advanced database.
+  if [[ -n ${2:-} ]]; then
+    IMAGE_SHA=$2
+    config_sha=$2
+  fi
+
   export IMAGE_SHA
   release_dir="/opt/ascendingmonk-releases/$config_sha"
   postgres_env=/etc/ascendingmonk/postgres.env
   check_release_config || return 1
+
+  if [[ -n ${2:-} ]]; then
+    check_schema "$recorded_schema" || return 1
+    [[ "$pending_count" == 0 ]] || return 1
+    return 0
+  fi
+
   check_schema || return 1
   if [[ "$current_schema" != "$recorded_schema" || "$pending_count" != 0 ]]; then
     echo "Error: incompatible PostgreSQL schema." >&2
@@ -321,6 +344,12 @@ check_rollback() {
   docker image inspect "$registry:sha-$IMAGE_SHA" "$registry-nginx:sha-$IMAGE_SHA" >/dev/null || return 1
   echo "Deployment $1 passed PostgreSQL preflight at schema $current_schema."
 }
+
+if [[ ${1:-} == --check-repair ]]; then
+  [[ $# == 3 && $2 =~ ^[1-9][0-9]*$ && $3 =~ ^[0-9a-f]{40}$ ]] || exit 2
+  check_rollback "$2" "$3"
+  exit 0
+fi
 
 if [[ ${1:-} == --check-rollback ]]; then
   if [[ $# != 2 || ! $2 =~ ^[1-9][0-9]*$ ]]; then

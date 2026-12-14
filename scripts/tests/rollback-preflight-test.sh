@@ -66,3 +66,30 @@ check duplicate 23 1
 cp valid history
 mv "$IMAGE_SHA" absent
 check missing 23 1
+
+# Forward repair requires a verified schema advancement.
+mv absent "$IMAGE_SHA"
+failed=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+cp -r "$IMAGE_SHA" "$failed"
+
+repair_check() {
+  local status=0
+  bash check.sh --check-repair 23 "$failed" >/dev/null 2>&1 || status=$?
+
+  [[ $status == "$2" ]] || { echo "FAIL $1 ($status)"; exit 1; }
+
+  echo "PASS $1"
+}
+
+repair_check unchanged 1
+
+echo fixture > "$failed/migrations/00003_next.sql"
+export mock_history=$'0\n1\n2\n3'
+repair_check advanced 0
+
+grep '^P' valid >> history
+repair_check ambiguous 1
+cp valid history
+
+echo fixture > "$failed/migrations/00004_pending.sql"
+repair_check pending_repair 1
