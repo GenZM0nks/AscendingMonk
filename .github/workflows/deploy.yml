@@ -3,11 +3,15 @@ name: Deploy to Azure
 on:
   workflow_dispatch:
     inputs:
-      deploy:
-        description: Deploy to production after verification
-        required: false
-        type: boolean
-        default: false
+      mode:
+        description: Deployment mode
+        required: true
+        type: choice
+        default: 'Verify only'
+        options:
+          - Verify only
+          - Deploy
+          - Forward repair
   workflow_run: # zizmor: ignore[dangerous-triggers] guarded to push events on main with SHA verification and same-repository SHA on main
     workflows:
       - CI / Continuous Delivery / Continuous Deployment
@@ -103,8 +107,12 @@ jobs:
           echo "Verified current main release $GITHUB_SHA"
 
       - name: Deploy verified release over SSH
-        if: github.event_name == 'workflow_run' || inputs.deploy
+        if: >-
+          github.event_name == 'workflow_run' ||
+          inputs.mode == 'Deploy' ||
+          inputs.mode == 'Forward repair'
         env:
+          DEPLOY_MODE: ${{ inputs.mode }}
           PRODUCTION_TEST_USERNAME: ${{ secrets.PRODUCTION_TEST_USERNAME }}
           PRODUCTION_TEST_PASSWORD: ${{ secrets.PRODUCTION_TEST_PASSWORD }}
           AZURE_SSH_HOST: ${{ secrets.AZURE_SSH_HOST }}
@@ -118,7 +126,15 @@ jobs:
           digest=${digest%% *}
           [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
           [[ "$(cat "$RUNNER_TEMP/expected/$bundle.sha256")" == "$digest  $bundle" ]]
-
+          suffix=''
+          case "$GITHUB_EVENT_NAME:$DEPLOY_MODE" in
+            workflow_run:*|workflow_dispatch:Deploy) ;;
+            'workflow_dispatch:Forward repair') suffix=' --repair' ;;
+            *)
+              echo "::error::Invalid deployment mode."
+              exit 1
+              ;;
+          esac
           umask 077
           dir=$(mktemp -d "$RUNNER_TEMP/ssh.XXXXXXXX")
           trap 'rm -rf -- "$dir"' EXIT
@@ -130,4 +146,4 @@ jobs:
             ssh -T -i "$dir/key" -o BatchMode=yes -o IdentitiesOnly=yes \
               -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts" \
               "monkdeploy@$AZURE_SSH_HOST" \
-              "sudo -n /opt/ascendingmonk-deploy/deploy-with-rollback.sh $GITHUB_SHA $digest"
+              "sudo -n /opt/ascendingmonk-deploy/deploy-with-rollback.sh $GITHUB_SHA $digest$suffix"
