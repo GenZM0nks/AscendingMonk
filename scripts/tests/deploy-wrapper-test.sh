@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Run both real scripts with a disposable log and simulated external services.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+for script in deploy deploy-with-rollback; do
+  sed -e 's|/opt/ascendingmonk-deploy|.|g' \
+      -e 's|/opt/ascendingmonk-releases|./releases|g' \
+      -e 's|/etc/ascendingmonk/postgres.env|./fixture.env|g' \
+      -e 's|/var/log/ascendingmonk/deployments.log|./history|g' \
+      -e 's|/run/lock/ascendingmonk-deploy.lock|./lock|g' \
+      -e 's|/usr/local/sbin/backup-postgres.sh|backup_fixture|g' \
+      -e "/^prepare_release() (/,/^)$/c\\prepare_release() { [[ \"\$scenario\" != prepare ]] || return 20; }" \
+      "scripts/$script.sh" > "$work/$script.sh"
+done
+cd "$work"
+cat > running-release.sh <<'MOCK'
+#!/usr/bin/env bash
+if [[ "$scenario" != drift && $1 == "$old" ]]; then exit 3; fi
+exit 0
+MOCK
+chmod +x deploy.sh running-release.sh
+export old=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+new=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+digest=$(printf '%064d' 0)
+touch docker-cutover-complete
+echo fixture > fixture.env
+for sha in "$old" "$new"; do
+  mkdir -p "releases/$sha/migrations"
+  for file in compose.postgres.yaml compose.prod.yaml migrations/00001_first.sql; do
+    echo fixture > "releases/$sha/$file"
+  done
+done
+flock() { [[ "$scenario" != locked ]]; }
+backup_fixture() { [[ "$scenario" != backup ]]; }
+curl() { return 0; }
+docker() {
+  case "$1" in
+    inspect)
+      if [[ "$*" == *State.Health* ]]; then echo healthy; return; fi
+      local image=ghcr.io/genzm0nks/ascendingmonk-postgres
+      if [[ ${!#} == nginx ]]; then image+=-nginx; fi
+      echo "running $image:sha-${IMAGE_SHA:?}" ;;
+    exec) cat versions ;;
+    image) [[ "$2" == inspect ]] ;;
+    compose)
+      case "$*" in
+        *'config --quiet'|*'goose validate') return 0 ;;
+        *'pull ascendingmonk nginx playwright') [[ "$scenario" != pull ]] ;;
+        *'goose up') [[ "$scenario" != migration ]] || return 1; echo 2 >> versions ;;
+        *'up -d --no-build --no-deps --pull never ascendingmonk nginx')
+          echo "${IMAGE_SHA:?}" >> updates
+          [[ "$scenario" != recovery_failure || "$IMAGE_SHA" != "$old" ]] ;;
+        *'ps -q '*) echo "${!#}" ;;
+        *' playwright') [[ "$scenario" == success ]] ;;
+        *) echo forbidden >> updates; return 1 ;;
+      esac ;;
+    *) return 1 ;;
+  esac
+}
+export -f flock backup_fixture curl docker
+unset ASCENDINGMONK_RECOVERY ASCENDINGMONK_DEPLOY_LOCK_HELD
+check() {
+  local scenario=$1 expected=$2 status=0 sql="releases/$new/migrations/00002_next.sql"
+  export scenario
+  printf '0\n1\n' > versions
+  printf 'D\t22\tdate\t%s\n' "$old" > history
+  if [[ "$scenario" != legacy ]]; then
+    printf 'P\t22\t%s\t%s\t1\n' "$old" "$old" >> history
+  fi
+  case "$scenario" in
+    backup|migration|changed) echo fixture > "$sql" ;;
+    *) rm -f "$sql" ;;
+  esac
+  : > updates
+  bash deploy-with-rollback.sh "$new" "$digest" > output 2>&1 || status=$?
+  if [[ "$status" != "$expected" || "$(paste -sd ' ' updates)" != "$3" ]] ||
+      ! grep -q "$4" history; then
+    cat output history updates
+    echo "FAIL $scenario ($status)" >&2
+    exit 1
+  fi
+  echo "PASS $scenario"
+}
+
+check success 0 "$new" DEPLOYMENT_SUCCEEDED
+check legacy 1 '' '^D'
+check drift 1 '' '^D'
+check locked 1 '' '^D'
+check prepare 1 '' DEPLOYMENT_FAILED
+check pull 1 '' DEPLOYMENT_FAILED
+check backup 1 '' DEPLOYMENT_FAILED
+check migration 1 '' DEPLOYMENT_FAILED
+check smoke 1 "$new $old" ROLLBACK_SUCCEEDED
+check changed 1 "$new" ROLLBACK_BLOCKED
+check recovery_failure 1 "$new $old" ROLLBACK_FAILED

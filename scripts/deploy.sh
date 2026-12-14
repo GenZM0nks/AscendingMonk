@@ -134,6 +134,7 @@ deploy_application() {
   esac
 
   ensure_schema "$mode" || return 1
+  update_started=1
   release_compose up -d --no-build --no-deps --pull never ascendingmonk nginx || return 1
 
   for service in ascendingmonk nginx; do
@@ -166,6 +167,7 @@ deploy_application() {
   if [[ "$mode" == forward ]]; then
     release_compose run --rm --no-deps -T --pull never playwright || return 1
   fi
+  update_started=0
   record_deployment "$IMAGE_SHA" "$current_schema"
 }
 
@@ -258,10 +260,8 @@ if [[ ${1:-} == --check-config || ${1:-} == --check-release ]]; then
 fi
 
 DEPLOY_DIR=/opt/ascendingmonk-deploy
-COMPOSE_FILE="$DEPLOY_DIR/compose.prod.yaml"
 LOCK_FILE=/run/lock/ascendingmonk-deploy.lock
 DEPLOY_LOG=/var/log/ascendingmonk/deployments.log
-RUNNING_RELEASE_CHECK="$DEPLOY_DIR/running-release.sh"
 
 # A D line alone can describe SQLite. Require one matching PostgreSQL record.
 # P <deployment ID> <image SHA> <configuration SHA> <Goose version>
@@ -311,10 +311,14 @@ if [[ ${1:-} == --recover-id ]]; then
     echo "Usage: deploy.sh --recover-id <deployment ID>" >&2
     exit 2
   fi
-elif [[ $# == 1 && $1 =~ ^[0-9a-f]{40}$ ]]; then
-  export IMAGE_SHA="$1"
+elif [[ ${1:-} == --forward && $# == 3 && $2 =~ ^[0-9a-f]{40}$ && $3 =~ ^[0-9a-f]{64}$ ]]; then
+  if [[ ${ASCENDINGMONK_DEPLOY_LOCK_HELD:-0} != 1 ]]; then
+    echo "Error: forward deployment requires the deployment wrapper." >&2
+    exit 1
+  fi
+  export IMAGE_SHA="$2"
 else
-  echo "Error: expected a full commit SHA or --recover-id <deployment ID>." >&2
+  echo "Error: use deploy-with-rollback.sh for forward deployments." >&2
   exit 2
 fi
 
@@ -427,193 +431,24 @@ if [[ $1 == --recover-id ]]; then
   exit 0
 fi
 
-if [[ "${ASCENDINGMONK_RECOVERY:-0}" != "1" ]]; then
-  require_healthy_log
-fi
-
-if [[ ! -x "$RUNNING_RELEASE_CHECK" ]]; then
-  echo "Error: running-release check is not executable: $RUNNING_RELEASE_CHECK" >&2
+require_healthy_log
+if [[ ! -f "$DEPLOY_DIR/docker-cutover-complete" ]]; then
+  echo "Error: Docker cutover marker missing." >&2
   exit 1
 fi
 
-set +e
-"$RUNNING_RELEASE_CHECK" "$IMAGE_SHA"
-running_status=$?
-set -e
+release_root=/opt/ascendingmonk-releases
+release_dir="$release_root/$IMAGE_SHA"
+postgres_env=/etc/ascendingmonk/postgres.env
+# A preparation command must never propagate the recovery signal.
+trap 'exit 1' ERR
+prepare_release "$3"
+trap - ERR
 
-if ((running_status == 3)); then
-  if [[ "${ASCENDINGMONK_RECOVERY:-0}" == "1" ]]; then
-    echo "Recovery target SHA $IMAGE_SHA is already running; no container change is needed."
-    exit 0
-  fi
-
-  echo "Error: SHA $IMAGE_SHA is already running." >&2
-  echo "Deployment aborted: no containers or deployment log entries were changed." >&2
-  exit 3
-fi
-
-if ((running_status != 0)); then
-  echo "Error: could not determine whether SHA $IMAGE_SHA is already running." >&2
+# Reserve 20 for failures during application replacement or its checks.
+# Failed prerequisites and history writes require inspection, not rollback.
+update_started=0
+if ! deploy_application forward; then
+  if ((update_started)); then exit 20; fi
   exit 1
 fi
-
-echo "Validating release: $IMAGE_SHA"
-
-docker compose \
-  --project-directory "$DEPLOY_DIR" \
-  --env-file /dev/null \
-  -f "$COMPOSE_FILE" \
-  config --quiet
-
-echo "Compose validation passed."
-
-CUTOVER_MARKER="$DEPLOY_DIR/docker-cutover-complete"
-
-if [[ ! -f "$CUTOVER_MARKER" ]]; then
-  echo "Error: Docker cutover has not been completed." >&2
-  echo "Routine deployment is blocked until the supervised cutover." >&2
-  exit 3
-fi
-
-echo "Docker cutover marker found."
-echo "Pulling images for release: $IMAGE_SHA"
-
-if [[ "${ASCENDINGMONK_RECOVERY:-0}" == "1" ]]; then
-  echo "Pulling application images for recovery: $IMAGE_SHA"
-  docker compose \
-    --project-directory "$DEPLOY_DIR" \
-    --env-file /dev/null \
-    -f "$COMPOSE_FILE" \
-    pull ascendingmonk nginx
-else
-  echo "Pulling images for release: $IMAGE_SHA"
-  docker compose \
-    --project-directory "$DEPLOY_DIR" \
-    --env-file /dev/null \
-    -f "$COMPOSE_FILE" \
-    pull
-fi
-
-echo "Images pulled successfully."
-echo "Updating Docker Compose services..."
-
-docker compose \
-  --project-directory "$DEPLOY_DIR" \
-  --env-file /dev/null \
-  -f "$COMPOSE_FILE" \
-  up -d --no-build --remove-orphans ascendingmonk nginx
-
-echo "Docker Compose services updated."
-echo "Checking Docker Compose services..."
-
-for service in ascendingmonk nginx; do
-  container_id="$(
-    docker compose \
-      --project-directory "$DEPLOY_DIR" \
-      --env-file /dev/null \
-      -f "$COMPOSE_FILE" \
-      ps -q "$service"
-  )"
-
-  if [[ -z "$container_id" ]]; then
-    echo "Error: no running container found for $service." >&2
-    exit 1
-  fi
-
-  container_state="$(
-    docker inspect \
-      --format '{{.State.Status}}' \
-      "$container_id"
-  )"
-
-  if [[ "$container_state" != "running" ]]; then
-    echo "Error: $service is $container_state, not running." >&2
-    exit 1
-  fi
-
-  echo "$service is running."
-done
-
-if [[ "${ASCENDINGMONK_RECOVERY:-0}" == "1" ]]; then
-  echo "Skipping Playwright tests during recovery."
-else
-  if docker compose \
-    --project-directory "$DEPLOY_DIR" \
-    --env-file /dev/null \
-    -f "$COMPOSE_FILE" \
-    up --no-build --exit-code-from playwright playwright
-  then
-    echo "Playwright tests passed."
-  else
-    status=$?
-    echo "Deployment playwright test failed (docker compose exit code: $status)." >&2
-    exit "$status"
-  fi
-fi
-
-echo "Checking deployed image references..."
-
-for service in ascendingmonk nginx; do
-  container_id="$(
-    docker compose \
-      --project-directory "$DEPLOY_DIR" \
-      --env-file /dev/null \
-      -f "$COMPOSE_FILE" \
-      ps -q "$service"
-  )"
-
-  actual_image="$(
-    docker inspect \
-      --format '{{.Config.Image}}' \
-      "$container_id"
-  )"
-
-  case "$service" in
-    ascendingmonk)
-      expected_image="ghcr.io/genzm0nks/ascendingmonk:sha-$IMAGE_SHA"
-      ;;
-    nginx)
-      expected_image="ghcr.io/genzm0nks/ascendingmonk-nginx:sha-$IMAGE_SHA"
-      ;;
-    *)
-      echo "Error: Unexpected service: $service" >&2
-      exit 1
-      ;;
-  esac
-
-  if [[ "$actual_image" != "$expected_image" ]]; then
-    echo "Error: $service is using an unexpected image." >&2
-    echo "Expected: $expected_image" >&2
-    echo "Actual:   $actual_image" >&2
-    exit 1
-  fi
-
-  echo "$service uses the expected release image."
-done
-
-echo "Checking application health..."
-
-HEALTH_URL="https://ascendingmonk.dk/"
-HEALTH_ATTEMPTS=12
-HEALTH_DELAY=5
-
-for ((attempt = 1; attempt <= HEALTH_ATTEMPTS; attempt++)); do
-  if curl --fail --silent --show-error \
-    --resolve ascendingmonk.dk:443:127.0.0.1 \
-    --max-time 5 \
-    --output /dev/null \
-    "$HEALTH_URL"; then
-    echo "Health check passed."
-    record_deployment
-    exit 0
-  fi
-
-  echo "Health check attempt $attempt/$HEALTH_ATTEMPTS failed."
-
-  if ((attempt < HEALTH_ATTEMPTS)); then
-    sleep "$HEALTH_DELAY"
-  fi
-done
-
-echo "Error: application health check failed." >&2
-exit 1

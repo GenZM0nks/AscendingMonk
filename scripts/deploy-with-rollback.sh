@@ -8,8 +8,8 @@ LOCK_FILE=/run/lock/ascendingmonk-deploy.lock
 DEPLOY_LOG=/var/log/ascendingmonk/deployments.log
 SHA_PATTERN='^[0-9a-f]{40}$'
 
-if [[ $# -ne 1 ]]; then
-  echo "Usage: deploy-with-rollback.sh <40-character Git commit SHA>" >&2
+if [[ $# -ne 2 || ! $2 =~ ^[0-9a-f]{64}$ ]]; then
+  echo "Usage: deploy-with-rollback.sh <full commit SHA> <bundle SHA-256>" >&2
   exit 2
 fi
 
@@ -99,60 +99,48 @@ try_append_event() {
   fi
 }
 
-previous_successful_sha() {
-  awk -F '\t' '
-    $1 == "D" && $2 ~ /^[0-9]+$/ && $4 ~ /^[0-9a-f]{40}$/ { sha = $4 }
-    END {
-      if (sha != "") {
-        print sha
-      }
-    }
-  ' "$DEPLOY_LOG"
-}
-
-run_deploy() {
-  local sha="$1"
-  local recovery="${2:-0}"
-
-  if [[ "$recovery" == "1" ]]; then
-    ASCENDINGMONK_DEPLOY_LOCK_HELD=1 \
-      ASCENDINGMONK_RECOVERY=1 \
-      "$DEPLOY_SCRIPT" "$sha"
-  else
-    ASCENDINGMONK_DEPLOY_LOCK_HELD=1 "$DEPLOY_SCRIPT" "$sha"
-  fi
-}
-
-PREVIOUS_SHA="$(previous_successful_sha)"
-if ! append_event "A" "$IMAGE_SHA" "STARTED"; then
-  echo "Error: could not record the deployment attempt in $DEPLOY_LOG." >&2
-  echo "Deployment aborted before images were pulled." >&2
+# Capture the actual fallback before an attempted update can append records.
+previous=$(awk -F '\t' '$1 == "D" { last=$0 } END { print last }' "$DEPLOY_LOG")
+IFS=$'\t' read -r _ previous_id _ previous_sha <<< "$previous"
+if [[ ! "$previous_id" =~ ^[1-9][0-9]*$ || ! "$previous_sha" =~ $SHA_PATTERN ]]; then
+  echo "Error: invalid latest deployment record." >&2
   exit 1
 fi
+live_status=0
+"$RUNNING_RELEASE_CHECK" "$previous_sha" || live_status=$?
+if ((live_status != 3)); then
+  echo "Error: last deployment does not match the live images." >&2
+  exit 1
+fi
+"$DEPLOY_SCRIPT" --check-rollback "$previous_id"
 
-echo "Deploying SHA $IMAGE_SHA."
-if run_deploy "$IMAGE_SHA"; then
-  try_append_event "S" "$IMAGE_SHA" "DEPLOYMENT_SUCCEEDED"
+append_event A "$IMAGE_SHA" STARTED
+export ASCENDINGMONK_DEPLOY_LOCK_HELD=1
+status=0
+"$DEPLOY_SCRIPT" --forward "$IMAGE_SHA" "$2" || status=$?
+if ((status == 0)); then
+  try_append_event S "$IMAGE_SHA" DEPLOYMENT_SUCCEEDED
   exit 0
 fi
 
-try_append_event "F" "$IMAGE_SHA" "DEPLOYMENT_FAILED"
-echo "Deployment failed for SHA $IMAGE_SHA." >&2
-
-if [[ -z "$PREVIOUS_SHA" ]]; then
-  echo "Error: no previous successful deployment is available for rollback." >&2
+try_append_event F "$IMAGE_SHA" DEPLOYMENT_FAILED
+if ((status != 20)); then
+  echo "Error: deployment failed without an application recovery signal. Inspect the release." >&2
   exit 1
 fi
 
-echo "Rolling back to previous successful SHA $PREVIOUS_SHA."
-try_append_event "R" "$PREVIOUS_SHA" "ROLLBACK_STARTED"
-
-if run_deploy "$PREVIOUS_SHA" 1; then
-  try_append_event "R" "$PREVIOUS_SHA" "ROLLBACK_SUCCEEDED"
-  echo "Rollback succeeded for SHA $PREVIOUS_SHA." >&2
+# A successful migration may have invalidated the previous schema.
+if ! "$DEPLOY_SCRIPT" --check-rollback "$previous_id"; then
+  try_append_event R "$previous_sha" ROLLBACK_BLOCKED
+  echo "Error: recovery preflight failed. Manual intervention required." >&2
   exit 1
 fi
-
-try_append_event "R" "$PREVIOUS_SHA" "ROLLBACK_FAILED"
-echo "Error: rollback failed for SHA $PREVIOUS_SHA." >&2
+try_append_event R "$previous_sha" ROLLBACK_STARTED
+if "$DEPLOY_SCRIPT" --recover-id "$previous_id"; then
+  try_append_event R "$previous_sha" ROLLBACK_SUCCEEDED
+  echo "Previous release restored. Requested deployment failed." >&2
+else
+  try_append_event R "$previous_sha" ROLLBACK_FAILED
+  echo "Error: recovery failed. Manual intervention required." >&2
+fi
 exit 1
