@@ -12,7 +12,6 @@ for script in deploy deploy-with-rollback; do
       -e 's|/var/log/ascendingmonk/deployments.log|./history|g' \
       -e 's|/run/lock/ascendingmonk-deploy.lock|./lock|g' \
       -e 's|/usr/local/sbin/backup-postgres.sh|backup_fixture|g' \
-      -e "/^  if ! printf .*record/ s/if ! printf/if [[ \$scenario == recovery_log || ( \$scenario == history_* \&\& \$IMAGE_SHA != \$old ) ]] || ! printf/" \
       -e "/^prepare_release() (/,/^)$/c\\prepare_release() { [[ \"\$scenario\" != prepare ]] || return 20; }" \
       "scripts/$script.sh" > "$work/$script.sh"
 done
@@ -56,13 +55,30 @@ docker() {
           echo "${IMAGE_SHA:?}" >> updates
           [[ "$scenario" != recovery_failure || "$IMAGE_SHA" != "$old" ]] ;;
         *'ps -q '*) echo "${!#}" ;;
-        *' playwright') [[ "$scenario" == success || "$scenario" == history_* ]] ;;
+        *' playwright')
+          if [[ "$scenario" == readonly_log ]]; then
+            chmod 400 history
+            return
+          fi
+          [[ "$scenario" == success || "$scenario" == history_* ]]
+          ;;
         *) echo forbidden >> updates; return 1 ;;
       esac ;;
     *) return 1 ;;
   esac
 }
-export -f flock backup_fixture curl docker
+# Simulate a failed publication with an incomplete temporary record.
+mv() {
+  if [[ ${!#} == ./history ]] &&
+     [[ $scenario == recovery_log || ( $scenario == history_* && $IMAGE_SHA != "$old" ) ]]; then
+    truncate -s -8 -- "${@: -2:1}"
+    return 1
+  fi
+
+  command mv "$@"
+}
+
+export -f flock backup_fixture curl docker mv
 unset ASCENDINGMONK_RECOVERY ASCENDINGMONK_DEPLOY_LOCK_HELD
 check() {
   local scenario=$1 expected=$2 status=0 sql="releases/$new/migrations/00002_next.sql"
@@ -126,12 +142,34 @@ check migration 1 '' DEPLOYMENT_FAILED
 check smoke 1 "$new $old" ROLLBACK_SUCCEEDED
 check history_write 1 "$new $old" ROLLBACK_SUCCEEDED
 grep -Fq 'Error: could not record successful deployment' output
+# The failed release must not appear in successful deployment metadata.
+if grep -Fq "$new" < <(grep -E '^[DP]' history); then
+  echo "FAIL: incomplete deployment record published"
+  exit 1
+fi
 
+if compgen -G './history.????????' >/dev/null; then
+  echo "FAIL: temporary history file was not removed"
+  exit 1
+fi
 check history_changed 1 "$new" ROLLBACK_BLOCKED
 grep -Fq 'Error: could not record successful deployment' output
 
 check recovery_log 1 "$new $old" ROLLBACK_SUCCEEDED
 grep -Fq 'Warning: could not record recovery deployment' output
+# Some environments do not enforce Unix file permissions.
+touch permission_probe
+chmod 400 permission_probe
+
+if [[ ! -w permission_probe ]]; then
+  check readonly_log 1 "$new $old" '^D'
+  chmod 600 history
+
+  grep -Fq 'Previous release restored' output
+  grep -Fq 'deployment log unavailable during recovery' output
+else
+  echo "SKIP readonly_log: file mode does not restrict this user"
+fi
 check changed 1 "$new" ROLLBACK_BLOCKED
 check recovery_failure 1 "$new $old" ROLLBACK_FAILED
 

@@ -382,13 +382,13 @@ require_healthy_log() {
   if [[ ! -f "$DEPLOY_LOG" ]]; then
     echo "Error: deployment log is missing: $DEPLOY_LOG" >&2
     echo "Deployment aborted before images were pulled." >&2
-    exit 1
+    return 1
   fi
 
-  if [[ ! -r "$DEPLOY_LOG" || ! -w "$DEPLOY_LOG" ]]; then
-    echo "Error: deployment log is not readable and writable: $DEPLOY_LOG" >&2
+  if [[ ! -r "$DEPLOY_LOG" || ( ${1:-0} != 1 && ! -w "$DEPLOY_LOG" ) ]]; then
+    echo "Error: insufficient access to deployment log: $DEPLOY_LOG" >&2
     echo "Deployment aborted before images were pulled." >&2
-    exit 1
+    return 1
   fi
 
   if ! awk -F '\t' '
@@ -397,7 +397,7 @@ require_healthy_log() {
   ' "$DEPLOY_LOG"; then
     echo "Error: deployment log has no valid successful deployment record." >&2
     echo "Deployment aborted before images were pulled." >&2
-    exit 1
+    return 1
   fi
 }
 
@@ -418,7 +418,7 @@ record_deployment() {
       return 0
     fi
   else
-    require_healthy_log
+    require_healthy_log || return 1
   fi
 
   if ! deployment_id="$(
@@ -446,7 +446,20 @@ record_deployment() {
     printf -v record '%s\nP\t%s\t%s\t%s\t%s' \
       "$record" "$deployment_id" "$IMAGE_SHA" "$1" "$2"
   fi
-  if ! printf '%s\n' "$record" >> "$DEPLOY_LOG"; then
+  # Publish the complete deployment record under the existing lock.
+  if ! (
+    tmp=$(mktemp "${DEPLOY_LOG}.XXXXXXXX") || exit 1
+    trap 'rm -f -- "$tmp"' EXIT
+
+    cp --preserve=mode,ownership -- "$DEPLOY_LOG" "$tmp" || exit 1
+
+    if [[ -e /sys/fs/selinux/enforce ]]; then
+      chcon --reference="$DEPLOY_LOG" "$tmp" || exit 1
+    fi
+
+    printf '%s\n' "$record" >> "$tmp" || exit 1
+    mv -fT -- "$tmp" "$DEPLOY_LOG" || exit 1
+  ); then
     if [[ "${ASCENDINGMONK_RECOVERY:-0}" == "1" ]]; then
       echo "Warning: could not record recovery deployment in $DEPLOY_LOG." >&2
       return 0
@@ -482,7 +495,7 @@ record_deployment() {
 }
 
 if [[ $1 == --recover-id ]]; then
-  require_healthy_log
+  require_healthy_log "${ASCENDINGMONK_RECOVERY:-0}" || exit 1
   check_rollback "$2"
   deploy_application recovery
   exit 0
