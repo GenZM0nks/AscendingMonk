@@ -44,6 +44,17 @@ jobs:
         with:
           go-version: '1.26'
 
+      - name: Run deployment and rollback regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          for suite in running-release deploy-config prepare-release deploy-schema \
+            deploy-migration deploy-application rollback-preflight operator-rollback deploy-wrapper
+          do
+            echo "Running $suite"
+            bash "scripts/tests/$suite-test.sh"
+          done
+
       - name: Create test database configuration
         run: |
           admin_password="$(openssl rand -hex 24)"
@@ -57,7 +68,7 @@ jobs:
           printf 'TEST_POSTGRES_ADMIN_PASSWORD=%s\nTEST_POSTGRES_PASSWORD=%s\n' \
             "$admin_password" "$test_password" > .env.test
 
-      - name: Run all tests
+      - name: Run Go tests
         run: bash scripts/run-go-tests.sh -v
 
       - name: Clean up test infrastructure
@@ -82,7 +93,7 @@ jobs:
         uses: docker://morphy/revive-action:v2
 
   delivery:
-    name: Publish Docker image
+    name: Publish Docker images and release bundle
     runs-on: ubuntu-latest
 
     needs: [build, test, lint]
@@ -98,6 +109,9 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+
+      - name: Package production Compose files and migrations
+        run: bash scripts/create-release-bundle.sh "$GITHUB_SHA" "$RUNNER_TEMP/release"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
@@ -164,3 +178,12 @@ jobs:
             cwd://${{ steps.meta_importer.outputs.bake-file-annotations }}
           targets: ascendingmonk,nginx,playwright,importer
           push: true
+
+      - name: Publish production release bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ascendingmonk-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/release/ascendingmonk-${{ github.sha }}.tar
+            ${{ runner.temp }}/release/ascendingmonk-${{ github.sha }}.tar.sha256
+          if-no-files-found: error

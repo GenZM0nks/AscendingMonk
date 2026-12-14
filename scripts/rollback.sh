@@ -65,7 +65,7 @@ deployment_by_id() {
 deployment_by_sha() {
   local sha="$1"
 
-  deployment_lines | awk -F '\t' -v wanted="$sha" '$4 == wanted { print; exit }'
+  deployment_lines | awk -F '\t' -v wanted="$sha" '"x" $4 == "x" wanted { last=$0 } END { if (last != "") print last }'
 }
 
 next_deployment_id() {
@@ -98,15 +98,6 @@ with_deployment_lock() {
   exec 9>"$LOCK_FILE"
   flock -n 9 ||
     error "another deployment, rollback, or comment operation is already running."
-}
-
-run_deploy() {
-  local sha="$1"
-
-  [[ -x "$DEPLOY_SCRIPT" ]] ||
-    error "deployment script is not executable: $DEPLOY_SCRIPT"
-
-  ASCENDINGMONK_DEPLOY_LOCK_HELD=1 "$DEPLOY_SCRIPT" "$sha"
 }
 
 validate_comment() {
@@ -160,13 +151,22 @@ list_deployments() {
 select_previous() {
   ensure_log
 
-  local total
-  total="$(deployment_lines | awk 'END { print NR + 0 }')"
+  local current selected id status=0
+  current=$(deployment_lines | awk -F '\t' 'END { print $4 }')
+  require_sha "$current"
+  "$RUNNING_RELEASE_CHECK" "$current" || status=$?
+  ((status == 3)) || error "latest deployment does not match the running images."
 
-  ((total >= 2)) ||
-    error "at least two deployment records are required to select the previous deployment."
-
-  deployment_lines | tail -n 2 | head -n 1
+  # Skip repeats of the running image. Never silently jump over a failed check.
+  selected=$(deployment_lines | awk -F '\t' -v current="$current" '
+    "x" $4 != "x" current { last=$0 }
+    END { if (last != "") print last }
+  ')
+  [[ -n "$selected" ]] || error "no previous distinct deployment."
+  IFS=$'\t' read -r _ id _ _ <<< "$selected"
+  "$DEPLOY_SCRIPT" --check-rollback "$id" >&2 ||
+    error "previous deployment failed PostgreSQL preflight."
+  printf '%s\n' "$selected"
 }
 
 resolve_deployment() {
@@ -217,13 +217,15 @@ deploy_line() {
   fi
 
   echo "Deploying SHA $sha."
-  run_deploy "$sha"
+  ASCENDINGMONK_DEPLOY_LOCK_HELD=1 "$DEPLOY_SCRIPT" --recover-id "$deployment_id"
 }
 
 deploy_selected() {
   local selector="$1"
 
-  deploy_line "$(resolve_deployment "$selector")"
+  local selected
+  selected=$(resolve_deployment "$selector") || return 1
+  deploy_line "$selected"
 }
 
 next_comment_id() {
@@ -289,12 +291,15 @@ case "$1" in
     ;;
   previous)
     (( $# == 1 )) || error "previous does not accept additional arguments."
-    format_deployment "$(select_previous)"
+    with_deployment_lock
+    selected=$(select_previous)
+    format_deployment "$selected"
     ;;
   rollback)
     (( $# == 1 )) || error "rollback does not accept additional arguments."
     with_deployment_lock
-    deploy_line "$(select_previous)"
+    selected=$(select_previous)
+    deploy_line "$selected"
     ;;
   deploy)
     (( $# == 2 )) || error "usage: deploy <DEPLOY_ID|sha>"

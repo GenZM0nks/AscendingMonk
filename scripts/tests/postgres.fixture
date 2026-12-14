@@ -1,0 +1,11 @@
+# Synthetic PostgreSQL credentials used exclusively by regression tests.
+# These are dummy values and do not provide access to any real system.
+# Never replace them with actual credentials.
+
+POSTGRES_DB=ascendingmonk_test
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=Admin123
+MIGRATION_DB_USER=ascendingmonk_migrator
+MIGRATION_DB_PASSWORD=Migration123
+APP_DB_USER=ascendingmonk_app
+APP_DB_PASSWORD=Application123

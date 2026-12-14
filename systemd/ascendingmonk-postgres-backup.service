@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up AscendingMonk PostgreSQL
+After=docker.service
+
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+ExecStart=/usr/local/sbin/backup-postgres.sh
+TimeoutStartSec=5min

@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-DEPLOY_DIR=/opt/ascendingmonk-deploy
-COMPOSE_FILE="$DEPLOY_DIR/compose.prod.yaml"
+PROJECT=ascendingmonk-deploy
 SHA_PATTERN='^[0-9a-f]{40}$'
 
 if [[ $# -ne 1 ]]; then
@@ -17,50 +16,42 @@ if [[ ! "$IMAGE_SHA" =~ $SHA_PATTERN ]]; then
   exit 2
 fi
 
-export IMAGE_SHA
-
+# Duplicate image check only. Rollback eligibility also requires verified
+# configuration and schema information from the deployment script.
 running_count=0
 
 for service in ascendingmonk nginx; do
-  set +e
-  container_id="$(
-    docker compose \
-      --project-directory "$DEPLOY_DIR" \
-      --env-file /dev/null \
-      -f "$COMPOSE_FILE" \
-      ps -q "$service" 2>/dev/null
-  )"
-  compose_status=$?
-  set -e
-
-  if ((compose_status != 0)); then
-    echo "Error: could not inspect the running $service container." >&2
+  if ! ids=$(docker ps --quiet --no-trunc \
+    --filter "label=com.docker.compose.project=$PROJECT" \
+    --filter "label=com.docker.compose.service=$service" \
+    --filter "status=running"); then
+    echo "Error: could not list running $service containers." >&2
     exit 1
   fi
 
-  [[ -n "$container_id" ]] || continue
-
-  set +e
-  actual_image="$(
-    docker inspect \
-      --format '{{.Config.Image}}' \
-      "$container_id" 2>/dev/null
-  )"
-  inspect_status=$?
-  set -e
-
-  if ((inspect_status != 0)); then
-    echo "Error: could not inspect image for the running $service container." >&2
+  [[ -n "$ids" ]] || continue
+  if [[ "$ids" == *$'\n'* ]]; then
+    echo "Error: multiple running containers for $service." >&2
     exit 1
   fi
 
-  if [[ "$service" == "ascendingmonk" ]]; then
-    expected_image="ghcr.io/genzm0nks/ascendingmonk:sha-$IMAGE_SHA"
-  else
-    expected_image="ghcr.io/genzm0nks/ascendingmonk-nginx:sha-$IMAGE_SHA"
+  if ! actual=$(docker inspect --type container \
+    --format '{{.State.Status}} {{.Config.Image}}' "$ids"); then
+    echo "Error: could not inspect $service." >&2
+    exit 1
   fi
 
-  if [[ "$actual_image" == "$expected_image" ]]; then
+  if [[ "$actual" != "running "?* ]]; then
+    echo "Error: unexpected state while inspecting $service." >&2
+    exit 1
+  fi
+
+  image=ghcr.io/genzm0nks/ascendingmonk-postgres
+  if [[ "$service" == nginx ]]; then
+    image+=-nginx
+  fi
+
+  if [[ "$actual" == "running $image:sha-$IMAGE_SHA" ]]; then
     running_count=$((running_count + 1))
   fi
 done

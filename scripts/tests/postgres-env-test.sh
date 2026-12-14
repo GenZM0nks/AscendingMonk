@@ -218,4 +218,30 @@ expect_rejection "Reject incomplete validation" test
 
 pass "No partial environment update"
 
+# The target lookup must leave the caller's environment unchanged.
+write_valid_postgres_env
+echo 'IMAGE_SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' >> "$ENV_FILE"
+
+(
+    export IMAGE_SHA=selected POSTGRES_PASSWORD=original
+    postgres_target "$ENV_FILE" > "$TEMP_DIR/target"
+    [[ "$IMAGE_SHA" == selected && "$POSTGRES_PASSWORD" == original ]]
+) || fail "Target lookup changed the caller"
+
+[[ $(cat "$TEMP_DIR/target") == "ascendingmonk_test ascendingmonk_migrator" ]] ||
+    fail "Unexpected PostgreSQL target"
+
+pass "Configured target and isolated environment"
+
+echo 'POSTGRES_DB=duplicate' >> "$ENV_FILE"
+
+if postgres_target "$ENV_FILE" > "$TEMP_DIR/target" 2>"$ERROR_FILE"; then
+    fail "Invalid target accepted"
+fi
+
+[[ ! -s "$TEMP_DIR/target" ]] ||
+    fail "Invalid target returned values"
+
+pass "Invalid target rejected without output"
+
 printf '\nAll %s checks passed.\n' "$PASSED"
