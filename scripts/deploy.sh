@@ -166,7 +166,7 @@ deploy_application() {
   if [[ "$mode" == forward ]]; then
     release_compose run --rm --no-deps -T --pull never playwright || return 1
   fi
-  record_deployment
+  record_deployment "$IMAGE_SHA" "$current_schema"
 }
 
 if [[ ${1:-} == --check-schema ]]; then
@@ -263,6 +263,49 @@ LOCK_FILE=/run/lock/ascendingmonk-deploy.lock
 DEPLOY_LOG=/var/log/ascendingmonk/deployments.log
 RUNNING_RELEASE_CHECK="$DEPLOY_DIR/running-release.sh"
 
+# A D line alone can describe SQLite. Require one matching PostgreSQL record.
+# P <deployment ID> <image SHA> <configuration SHA> <Goose version>
+check_rollback() {
+  local metadata recorded_schema config_sha registry
+  metadata=$(awk -F '\t' -v id="$1" '
+    $1 == "D" && $2 == id { deployments++; image=$4 }
+    $1 == "P" && $2 == id {
+      records++; fields=NF; release=$3; config=$4; schema=$5
+    }
+    END {
+      if (deployments != 1 || records != 1 || fields != 5 ||
+          "x" image != "x" release || image !~ /^[0-9a-f]+$/ || length(image) != 40 ||
+          "x" config != "x" image || schema !~ /^[1-9][0-9]*$/) exit 1
+      print image, config, schema
+    }
+  ' "$DEPLOY_LOG") || {
+    echo "Error: no unambiguous PostgreSQL release for deployment $1." >&2
+    return 1
+  }
+  read -r IMAGE_SHA config_sha recorded_schema <<< "$metadata"
+  export IMAGE_SHA
+  release_dir="/opt/ascendingmonk-releases/$config_sha"
+  postgres_env=/etc/ascendingmonk/postgres.env
+  check_release_config || return 1
+  check_schema || return 1
+  if [[ "$current_schema" != "$recorded_schema" || "$pending_count" != 0 ]]; then
+    echo "Error: incompatible PostgreSQL schema." >&2
+    return 1
+  fi
+  registry=ghcr.io/genzm0nks/ascendingmonk-postgres
+  docker image inspect "$registry:sha-$IMAGE_SHA" "$registry-nginx:sha-$IMAGE_SHA" >/dev/null || return 1
+  echo "Deployment $1 passed PostgreSQL preflight at schema $current_schema."
+}
+
+if [[ ${1:-} == --check-rollback ]]; then
+  if [[ $# != 2 || ! $2 =~ ^[1-9][0-9]*$ ]]; then
+    echo "Usage: deploy.sh --check-rollback <deployment ID>" >&2
+    exit 2
+  fi
+  check_rollback "$2"
+  exit 0
+fi
+
 if [[ $# -ne 1 ]]; then
   echo "Usage: deploy.sh <40-character Git commit SHA>" >&2
   exit 2
@@ -335,10 +378,16 @@ record_deployment() {
     return 1
   fi
 
-  if ! printf 'D\t%s\t%s\t%s\n' \
-    "$deployment_id" \
-    "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" \
-    "$IMAGE_SHA" >> "$DEPLOY_LOG"; then
+  local record
+  printf -v record 'D\t%s\t%s\t%s' \
+    "$deployment_id" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$IMAGE_SHA"
+  # Only the verified PostgreSQL path supplies configuration and schema.
+  if (( $# > 0 )); then
+    [[ $# == 2 && $1 == "$IMAGE_SHA" && $2 =~ ^[1-9][0-9]*$ ]] || return 1
+    printf -v record '%s\nP\t%s\t%s\t%s\t%s' \
+      "$record" "$deployment_id" "$IMAGE_SHA" "$1" "$2"
+  fi
+  if ! printf '%s\n' "$record" >> "$DEPLOY_LOG"; then
     if [[ "${ASCENDINGMONK_RECOVERY:-0}" == "1" ]]; then
       echo "Warning: could not record recovery deployment in $DEPLOY_LOG." >&2
       return 0

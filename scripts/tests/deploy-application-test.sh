@@ -7,6 +7,8 @@ trap 'rm -rf -- "$work"' EXIT
 sed -n '/^deploy_application() {$/,/^}$/p' scripts/deploy.sh > "$work/app.sh"
 # shellcheck source=/dev/null
 source "$work/app.sh"
+current_schema=2
+export current_schema
 IMAGE_SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 step() {
@@ -16,7 +18,7 @@ step() {
 
 check_release_config() { step config; }
 ensure_schema() { [[ "$1" == "$expected_mode" ]] && step schema; }
-record_deployment() { step record; }
+record_deployment() { [[ "$1" == "$IMAGE_SHA" && "$2" == 2 ]] && step record; }
 curl() { step health; }
 sleep() { :; }
 
