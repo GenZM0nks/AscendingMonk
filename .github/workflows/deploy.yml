@@ -2,6 +2,12 @@ name: Deploy to Azure
 
 on:
   workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy to production after verification
+        required: false
+        type: boolean
+        default: false
   workflow_run: # zizmor: ignore[dangerous-triggers] guarded to push events on main with SHA verification and same-repository SHA on main
     workflows:
       - CI / Continuous Delivery / Continuous Deployment
@@ -17,7 +23,7 @@ permissions:
 
 jobs:
   deploy:
-    name: Verify PostgreSQL release (no deployment)
+    name: Verify PostgreSQL release and deploy if requested
     if: >-
       (
         github.event_name == 'workflow_dispatch' &&
@@ -94,4 +100,31 @@ jobs:
             echo "::error::A newer commit exists on main."
             exit 1
           fi
-          echo "Verification complete. No production changes were made."
+          echo "Verified current main release $GITHUB_SHA"
+
+      - name: Deploy verified release over SSH
+        if: github.event_name == 'workflow_run' || inputs.deploy
+        env:
+          AZURE_SSH_HOST: ${{ secrets.AZURE_SSH_HOST }}
+          AZURE_SSH_HOST_KEY: ${{ secrets.AZURE_SSH_HOST_KEY }}
+          AZURE_SSH_PRIVATE_KEY: ${{ secrets.AZURE_SSH_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          bundle="ascendingmonk-$GITHUB_SHA.tar"
+          digest=$(sha256sum < "$RUNNER_TEMP/published/$bundle")
+          digest=${digest%% *}
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$(cat "$RUNNER_TEMP/expected/$bundle.sha256")" == "$digest  $bundle" ]]
+
+          umask 077
+          dir=$(mktemp -d "$RUNNER_TEMP/ssh.XXXXXXXX")
+          trap 'rm -rf -- "$dir"' EXIT
+          printf '%s\n' "${AZURE_SSH_PRIVATE_KEY:?}" > "$dir/key"
+          unset AZURE_SSH_PRIVATE_KEY
+          printf '%s %s\n' "${AZURE_SSH_HOST:?}" "${AZURE_SSH_HOST_KEY:?}" > "$dir/known_hosts"
+
+          ssh -T -i "$dir/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts" \
+            "monkdeploy@$AZURE_SSH_HOST" \
+            "sudo -n /opt/ascendingmonk-deploy/deploy-with-rollback.sh $GITHUB_SHA $digest"
