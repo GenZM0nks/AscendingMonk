@@ -114,6 +114,43 @@ if ((live_status != 3)); then
 fi
 "$DEPLOY_SCRIPT" --check-rollback "$previous_id"
 
+write_smoke_credentials() (
+  set -euo pipefail
+  umask 077
+
+  file=/etc/ascendingmonk/prod-secrets.env
+
+  if ! IFS= read -r -t 15 -d '' username ||
+     ! IFS= read -r -t 15 -d '' password ||
+     [[ -z $username || -z $password ||
+        $username == *[[:cntrl:]]* ||
+        $password == *[[:cntrl:]]* ]]; then
+    echo "Error: missing or invalid smoke credentials." >&2
+    exit 1
+  fi
+
+  tmp=$(mktemp "$file.XXXXXXXX")
+  trap 'rm -f -- "$tmp"' EXIT
+
+  compose_value() {
+    local value=$1
+    value=${value//\\/\\\\}
+    value=${value//\"/\\\"}
+    value=${value//\$/\$\$}
+    printf '%s="%s"\n' "$2" "$value"
+  }
+
+  {
+    compose_value "$username" TEST_USERNAME
+    compose_value "$password" TEST_PASSWORD
+    echo 'BASE_URL=https://ascendingmonk.dk'
+  } > "$tmp"
+
+  mv -fT -- "$tmp" "$file"
+)
+
+write_smoke_credentials
+
 append_event A "$IMAGE_SHA" STARTED
 export ASCENDINGMONK_DEPLOY_LOCK_HELD=1
 status=0

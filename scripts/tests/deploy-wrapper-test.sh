@@ -7,6 +7,7 @@ trap 'rm -rf -- "$work"' EXIT
 for script in deploy deploy-with-rollback; do
   sed -e 's|/opt/ascendingmonk-deploy|.|g' \
       -e 's|/opt/ascendingmonk-releases|./releases|g' \
+      -e 's|/etc/ascendingmonk/prod-secrets.env|./smoke.env|g' \
       -e 's|/etc/ascendingmonk/postgres.env|./fixture.env|g' \
       -e 's|/var/log/ascendingmonk/deployments.log|./history|g' \
       -e 's|/run/lock/ascendingmonk-deploy.lock|./lock|g' \
@@ -74,7 +75,33 @@ check() {
     *) rm -f "$sql" ;;
   esac
   : > updates
-  bash deploy-with-rollback.sh "$new" "$digest" > output 2>&1 || status=$?
+  echo original > smoke.env
+
+  local password="fixture \$HOME \"quoted\" # test"
+
+  [[ $scenario != empty ]] || password=''
+
+  printf '%s\0%s\0' fixture "$password" > input
+
+  if [[ $scenario == truncated ]]; then
+    printf 'fixture\0partial' > input
+  fi
+
+  bash deploy-with-rollback.sh "$new" "$digest" \
+    < input > output 2>&1 || status=$?
+
+  case "$scenario" in
+    empty|truncated|locked)
+      grep -qx original smoke.env
+      ;;
+    success)
+      grep -Fxq 'TEST_USERNAME="fixture"' smoke.env
+      # Verify literal dollar signs without shell expansion.
+      # shellcheck disable=SC2016
+      grep -Fxq 'TEST_PASSWORD="fixture $$HOME \"quoted\" # test"' smoke.env
+      grep -Fxq 'BASE_URL=https://ascendingmonk.dk' smoke.env
+      ;;
+  esac
   if [[ "$status" != "$expected" || "$(paste -sd ' ' updates)" != "$3" ]] ||
       ! grep -q "$4" history; then
     cat output history updates
@@ -84,6 +111,8 @@ check() {
   echo "PASS $scenario"
 }
 
+check empty 1 '' '^D'
+check truncated 1 '' '^D'
 check success 0 "$new" DEPLOYMENT_SUCCEEDED
 check legacy 1 '' '^D'
 check drift 1 '' '^D'
