@@ -8,8 +8,6 @@ trap 'rm -rf -- "$work"' EXIT
 mkdir "$work/releases" "$work/source"
 cp scripts/create-release-bundle.sh "$work/helper.sh"
 cp -r compose.postgres.yaml compose.prod.yaml migrations "$work/source/"
-echo 'BASE_URL=https://example.invalid' > "$work/smoke.env"
-sed -i "s|/etc/ascendingmonk/prod-secrets.env|$work/smoke.env|" "$work/source/compose.prod.yaml"
 sed -e "s|https://github.com/GenZM0nks/AscendingMonk.git|file://$work/source|" \
     -e "s|/opt/ascendingmonk-deploy/create-release-bundle.sh|$work/helper.sh|" \
     -e "s|/opt/ascendingmonk-releases|$work/releases|g" \

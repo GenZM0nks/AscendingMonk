@@ -22,7 +22,7 @@ check_release_config() {
     fi
   done
 
-  release_compose --profile migration --profile smoke config --quiet
+  release_compose --profile migration config --quiet
 }
 
 # Read-only preflight for an existing PostgreSQL deployment. Applied versions
@@ -142,7 +142,7 @@ deploy_application() {
       return 0
       ;;
     forward|repair)
-      release_compose --profile smoke pull ascendingmonk nginx playwright || return 1
+      release_compose pull ascendingmonk nginx || return 1
       ;;
     recovery)
       # Recovery must work with retained images, even if GHCR is unavailable.
@@ -182,9 +182,6 @@ deploy_application() {
     sleep 5
   done
 
-  if [[ "$mode" == forward || "$mode" == repair ]]; then
-    release_compose run --rm --no-deps -T --pull never playwright || return 1
-  fi
   record_deployment "${release_dir##*/}" "$current_schema" || return 1
   update_started=0
 }

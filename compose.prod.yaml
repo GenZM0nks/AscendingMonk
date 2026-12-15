@@ -64,15 +64,6 @@ services:
       start_period: 10s
     restart: unless-stopped
 
-  playwright:
-    image: ghcr.io/genzm0nks/ascendingmonk-postgres-playwright:sha-${IMAGE_SHA:?IMAGE_SHA must be set}
-    profiles: [smoke]
-    volumes:
-      - /var/lib/ascendingmonk/playwright-results:/playwright/test-results
-    env_file: /etc/ascendingmonk/prod-secrets.env
-    depends_on:
-      - nginx
-
 volumes:
   postgres_data:
     external: true

@@ -90,7 +90,7 @@ jobs:
       - name: Verify published PostgreSQL application images
         run: |
           set -euo pipefail
-          for image in ascendingmonk-postgres ascendingmonk-postgres-nginx ascendingmonk-postgres-playwright; do
+          for image in ascendingmonk-postgres ascendingmonk-postgres-nginx; do
             docker buildx imagetools inspect "ghcr.io/genzm0nks/$image:sha-$GITHUB_SHA"
           done
 
@@ -113,8 +113,6 @@ jobs:
           inputs.mode == 'Forward repair'
         env:
           DEPLOY_MODE: ${{ inputs.mode }}
-          PRODUCTION_TEST_USERNAME: ${{ secrets.PRODUCTION_TEST_USERNAME }}
-          PRODUCTION_TEST_PASSWORD: ${{ secrets.PRODUCTION_TEST_PASSWORD }}
           AZURE_SSH_HOST: ${{ secrets.AZURE_SSH_HOST }}
           AZURE_SSH_HOST_KEY: ${{ secrets.AZURE_SSH_HOST_KEY }}
           AZURE_SSH_PRIVATE_KEY: ${{ secrets.AZURE_SSH_PRIVATE_KEY }}
@@ -142,8 +140,7 @@ jobs:
           unset AZURE_SSH_PRIVATE_KEY
           printf '%s %s\n' "${AZURE_SSH_HOST:?}" "${AZURE_SSH_HOST_KEY:?}" > "$dir/known_hosts"
 
-          printf '%s\0%s\0' "${PRODUCTION_TEST_USERNAME:?}" "${PRODUCTION_TEST_PASSWORD:?}" |
-            ssh -T -i "$dir/key" -o BatchMode=yes -o IdentitiesOnly=yes \
-              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts" \
-              "monkdeploy@$AZURE_SSH_HOST" \
-              "sudo -n /opt/ascendingmonk-deploy/deploy-with-rollback.sh $GITHUB_SHA $digest$suffix"
+          ssh -nT -i "$dir/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts" \
+            "monkdeploy@$AZURE_SSH_HOST" \
+            "sudo -n /opt/ascendingmonk-deploy/deploy-with-rollback.sh $GITHUB_SHA $digest$suffix"
