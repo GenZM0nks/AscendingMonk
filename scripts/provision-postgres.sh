@@ -161,32 +161,48 @@ ALTER DEFAULT PRIVILEGES
     GRANT USAGE ON SEQUENCES TO :"app_user";
 
 -- Optional page import role: may only stage rows in temporary tables and
--- read, add and update pages.
+-- read, add and update pages. Provisioning owns this role: every run drops
+-- it and creates it again, so nothing granted outside this script survives.
 \if :{?importer_user}
 
-SELECT format(
-    'CREATE ROLE %I LOGIN PASSWORD %L',
-    :'importer_user',
-    :'importer_password'
-)
-WHERE NOT EXISTS (
-    SELECT 1
-    FROM pg_roles
-    WHERE rolname = :'importer_user'
-)
+SELECT
+    count(*) > 0 AS importer_exists,
+    coalesce(bool_or(shobj_description(oid, 'pg_authid')
+                     = 'ascendingmonk:importer'), false) AS importer_managed
+FROM pg_roles
+WHERE rolname = :'importer_user'
+\gset
+
+\if :importer_exists
+\if :importer_managed
+-- Withdraw what this script granted. DROP ROLE then fails, rolling back
+-- this run, if the role still owns objects or holds any other privilege.
+-- It removes all role memberships, in both directions.
+REVOKE ALL ON DATABASE :"db_name" FROM :"importer_user";
+REVOKE ALL ON SCHEMA public FROM :"importer_user";
+
+SELECT format('REVOKE ALL ON public.pages FROM %I', :'importer_user')
+WHERE to_regclass('public.pages') IS NOT NULL
 \gexec
 
-ALTER ROLE :"importer_user"
-    NOSUPERUSER NOCREATEDB NOCREATEROLE
-    NOREPLICATION NOBYPASSRLS;
+DROP ROLE :"importer_user";
+\else
+DO $refuse$
+BEGIN
+    RAISE EXCEPTION 'The import role already exists but was not created by provisioning. Nothing was changed. Drop it or choose another IMPORTER_DB_USER.';
+END
+$refuse$;
+\endif
+\endif
+
+CREATE ROLE :"importer_user" LOGIN PASSWORD :'importer_password';
+COMMENT ON ROLE :"importer_user" IS 'ascendingmonk:importer';
 
 GRANT CONNECT, TEMPORARY ON DATABASE :"db_name"
     TO :"importer_user";
 
 GRANT USAGE ON SCHEMA public
     TO :"importer_user";
-
-REVOKE ALL ON SCHEMA migration FROM :"importer_user";
 
 -- pages is created by a migration, so it is missing on a fresh database.
 SELECT to_regclass('public.pages') IS NULL AS pages_missing
@@ -198,45 +214,6 @@ SELECT to_regclass('public.pages') IS NULL AS pages_missing
 GRANT SELECT, INSERT, UPDATE ON public.pages
     TO :"importer_user";
 \endif
-
--- An existing role is reused as it is. Reject it, rolling back this run,
--- if it can do more than read, add and update pages, for example through
--- a manual grant, a role membership or a table it owns.
-SELECT set_config('ascendingmonk.importer_user', :'importer_user', true)
-    AS importer_setting
-\gset
-
-DO $check$
-DECLARE
-    importer text := current_setting('ascendingmonk.importer_user');
-    excess text;
-BEGIN
-    SELECT string_agg(item, ', ' ORDER BY item) INTO excess
-    FROM (
-        SELECT format('member of %s', m.roleid::regrole) AS item
-        FROM pg_auth_members m
-        JOIN pg_roles r ON r.oid = m.member
-        WHERE r.rolname = importer
-
-        UNION ALL
-
-        SELECT format('%s on %s', p.priv, c.oid::regclass)
-        FROM pg_class c
-        CROSS JOIN unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE',
-                                'TRUNCATE', 'REFERENCES', 'TRIGGER',
-                                'MAINTAIN']) AS p(priv)
-        WHERE c.relnamespace = 'public'::regnamespace
-          AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
-          AND has_table_privilege(importer, c.oid, p.priv)
-          AND NOT (c.relname = 'pages' AND p.priv IN ('SELECT', 'INSERT', 'UPDATE'))
-    ) AS found;
-
-    IF excess IS NOT NULL THEN
-        RAISE EXCEPTION 'Import role % has privileges beyond the documented set: %. Nothing was changed. Remove them manually, then run provisioning again.',
-                        quote_ident(importer), excess;
-    END IF;
-END
-$check$;
 
 \endif
 

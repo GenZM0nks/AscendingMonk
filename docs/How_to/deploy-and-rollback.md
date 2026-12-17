@@ -223,10 +223,16 @@ migration has recreated the `pages` table.
 
    If `flock` exits without output, the lock is taken. Wait and try again.
 
-   If the import role already exists and can do more than read, add and
-   update `pages`, the script stops with `has privileges beyond the
-   documented set` and lists the extra privileges. Nothing is changed.
-   Remove them manually, then run the step again.
+   The script drops the import role and creates it again, so grants and
+   role memberships added by hand are discarded. It stops, and changes
+   nothing, in two cases:
+
+   - `already exists but was not created by provisioning`: a role with
+     this name exists that the script did not create. It is never reused.
+     Drop it, or choose another `IMPORTER_DB_USER`.
+   - `cannot be dropped because some objects depend on it`: the role owns
+     objects or holds privileges the script did not grant. PostgreSQL
+     lists them. Remove them manually, then run the step again.
 
 5. Check that the role can read and change `pages`. Use `POSTGRES_USER` and
    `POSTGRES_DB` from `postgres.env`:
@@ -244,10 +250,9 @@ import script reads `POSTGRES_DB`, `IMPORTER_DB_USER` and
 `IMPORTER_DB_PASSWORD` from the same file, so it needs no configuration of
 its own on the VM.
 
-Provisioning only creates roles that are missing. It never changes the
-password of an existing role, so changing `IMPORTER_DB_PASSWORD` later does
-not change the role's password. The import then fails to log in until the
-password is also changed in PostgreSQL.
+Because the import role is created again on every run, changing
+`IMPORTER_DB_PASSWORD` takes effect the next time step 4 is run. Until
+then, imports fail to log in with the new password.
 
 If an import fails with `permission denied for table pages` after a
 deployment, a migration has probably recreated the table. Repeat step 4.
