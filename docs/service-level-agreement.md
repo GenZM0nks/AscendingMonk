@@ -66,7 +66,7 @@ Measured at our reverse proxy (Nginx), so excluding the user's own network:
 |---|---|
 | Database backup frequency | Every 15 minutes, on the server |
 | Off-site backup frequency | Hourly and daily, to Azure Storage |
-| Recovery Point Objective | At most 1 hour of data loss, if the server itself is lost |
+| Recovery Point Objective | We schedule local database backups as described. After server loss, recovery depends on the latest usable off-site backup. Optimally (in the best case failure scenario) that's one hour of data loss. Data loss may exceed one hour, however, and we do not guarantee a maximum recovery point. |
 
 ### 2.4 Scheduled maintenance
 
@@ -106,7 +106,7 @@ Report an incident: [genzmonks-email](mailto:genzmonks@example.com)
 ## 4. Security Measures
 
 - **Encryption in transit:** all traffic uses HTTPS with certificates from Let's Encrypt. Plain HTTP is redirected to HTTPS.
-- **Passwords:** stored only as salted bcrypt hashes, never in plain text. Passwords must meet a minimum strength.
+- **Passwords:** stored only as salted bcrypt hashes, never in plain text.
 - **Network protection:** the server is behind two firewalls, an Azure Network Security Group and `firewalld` on the host. Only the web ports (80 and 443) are open to the public. SSH access is restricted to the keys of the developers.
 - **Database isolation:** the database is reachable only from the application, on an internal Docker network. It is never exposed to the internet.
 - **Least privilege:** the application runs as a non-root user, and connects to the database with its own account, which has only the permissions it needs.
