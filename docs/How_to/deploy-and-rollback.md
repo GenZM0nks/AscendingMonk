@@ -166,3 +166,62 @@ make deploy DEPLOY_ID=<known-good-DEPLOY_ID>
 
 Do not run `make rollback` until the history and current state have
 been inspected.
+
+## Provision the import role in production
+
+The import role `ascendingmonk_importer` lets AscendingScraping's
+`scripts/import_to_production.sh` add and update rows in `pages`, and nothing
+else. Deployments never create or change database roles, so this is a manual,
+one-time step on the VM. Run it again only if the role is missing or a
+migration has recreated the `pages` table.
+
+1. SSH into the VM with an account that has full sudo access (not
+   `monkdeploy`).
+2. Add the role to `/etc/ascendingmonk/postgres.env`. Both values are
+   required, the name may contain letters, digits and `_`, and the password
+   must be alphanumeric:
+
+   ```bash
+   sudoedit /etc/ascendingmonk/postgres.env
+   ```
+
+   ```text
+   IMPORTER_DB_USER=ascendingmonk_importer
+   IMPORTER_DB_PASSWORD=<alphanumeric password>
+   ```
+
+3. From a checkout of this repository on the VM, run the provisioning script
+   while holding the deployment lock, so that it cannot overlap a deployment,
+   a rollback or an import:
+
+   ```bash
+   sudo flock -n /run/lock/ascendingmonk-deploy.lock \
+     bash scripts/provision-postgres.sh \
+       /etc/ascendingmonk/postgres.env ascendingmonk-deploy
+   ```
+
+   If `flock` exits without output, the lock is taken. Wait and try again.
+
+4. Check that the role can read and change `pages`. Use `POSTGRES_USER` and
+   `POSTGRES_DB` from `postgres.env`:
+
+   ```bash
+   sudo docker exec ascendingmonk-deploy-postgres-1 \
+     psql -U <POSTGRES_USER> -d <POSTGRES_DB> -c '\dp public.pages'
+   ```
+
+   The access privileges should include `ascendingmonk_importer=arw/...`
+   (SELECT, INSERT and UPDATE).
+
+`postgres.env` is the only place the import role's password is stored. The
+import script reads `POSTGRES_DB`, `IMPORTER_DB_USER` and
+`IMPORTER_DB_PASSWORD` from the same file, so it needs no configuration of
+its own on the VM.
+
+Provisioning only creates roles that are missing. It never changes the
+password of an existing role, so changing `IMPORTER_DB_PASSWORD` later does
+not change the role's password. The import then fails to log in until the
+password is also changed in PostgreSQL.
+
+If an import fails with `permission denied for table pages` after a
+deployment, a migration has probably recreated the table. Repeat step 3.
