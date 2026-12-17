@@ -134,6 +134,9 @@ The environment separates database administration, schema migration and applicat
 | `postgres` | Database administration and role provisioning |
 | `ascendingmonk_migrator` | Schema migrations and data import |
 | `ascendingmonk_app` | Application queries and data manipulation |
+| `ascendingmonk_importer` | Optional: page imports from AscendingScraping |
+
+The import role exists only when `IMPORTER_DB_USER` and `IMPORTER_DB_PASSWORD` are set. It may create temporary tables and read, add and update `pages`, nothing else: no deletes, no other tables and no schema changes.
 
 ```mermaid
 flowchart LR
@@ -183,6 +186,8 @@ make migrate-status
 ```
 
 All available migrations should be marked as applied. Goose records applied migrations in `migration.goose_db_version`.
+
+If the import role is configured, run `make db-provision` once more after the first migrations. The `pages` table does not exist during the first provisioning, so the import role only gets access to it on this second run.
 
 ### 4. Start the application
 

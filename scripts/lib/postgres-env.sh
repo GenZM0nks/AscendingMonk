@@ -73,6 +73,7 @@ load_postgres_env() {
             postgres:POSTGRES_PASSWORD|\
             postgres:MIGRATION_DB_PASSWORD|\
             postgres:APP_DB_PASSWORD|\
+            postgres:IMPORTER_DB_PASSWORD|\
             test:TEST_POSTGRES_ADMIN_PASSWORD|\
             test:TEST_POSTGRES_PASSWORD)
                 if [[ ! "$value" =~ ^[a-zA-Z0-9]+$ ]]; then
@@ -84,7 +85,8 @@ load_postgres_env() {
             postgres:POSTGRES_DB|\
             postgres:POSTGRES_USER|\
             postgres:MIGRATION_DB_USER|\
-            postgres:APP_DB_USER)
+            postgres:APP_DB_USER|\
+            postgres:IMPORTER_DB_USER)
                 if [[ ! "$value" =~ ^[a-zA-Z0-9_]+$ ]]; then
                     echo "Error: Invalid database or role name at line $line_number." >&2
                     return 1

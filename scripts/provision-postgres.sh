@@ -29,6 +29,9 @@ fi
 # shellcheck source=scripts/lib/postgres-env.sh
 source "$ROOT_DIR/scripts/lib/postgres-env.sh"
 
+# The optional import role comes from the file only, never the caller.
+unset IMPORTER_DB_USER IMPORTER_DB_PASSWORD
+
 load_postgres_env "$ENV_FILE" postgres
 
 # Database roles must have separate responsibilities.
@@ -39,6 +42,30 @@ if [[ "$POSTGRES_USER" == "$MIGRATION_DB_USER" ||
     exit 1
 fi
 
+compose_env=(
+    -e MIGRATION_DB_USER
+    -e MIGRATION_DB_PASSWORD
+    -e APP_DB_USER
+    -e APP_DB_PASSWORD
+)
+
+# The import role is optional, but needs both a name and a password.
+if [[ -n "${IMPORTER_DB_USER:-}" || -n "${IMPORTER_DB_PASSWORD:-}" ]]; then
+    if [[ -z "${IMPORTER_DB_USER:-}" || -z "${IMPORTER_DB_PASSWORD:-}" ]]; then
+        echo "Error: IMPORTER_DB_USER and IMPORTER_DB_PASSWORD must be set together." >&2
+        exit 1
+    fi
+
+    if [[ "$IMPORTER_DB_USER" == "$POSTGRES_USER" ||
+          "$IMPORTER_DB_USER" == "$MIGRATION_DB_USER" ||
+          "$IMPORTER_DB_USER" == "$APP_DB_USER" ]]; then
+        echo "Error: Database roles must be distinct." >&2
+        exit 1
+    fi
+
+    compose_env+=(-e IMPORTER_DB_USER -e IMPORTER_DB_PASSWORD)
+fi
+
 echo "Provisioning PostgreSQL database roles..."
 
 docker compose \
@@ -46,10 +73,7 @@ docker compose \
     --env-file "$ENV_FILE" \
     -f compose.postgres.yaml \
     exec -T \
-    -e MIGRATION_DB_USER \
-    -e MIGRATION_DB_PASSWORD \
-    -e APP_DB_USER \
-    -e APP_DB_PASSWORD \
+    "${compose_env[@]}" \
     postgres \
     psql -X \
     -U "$POSTGRES_USER" \
@@ -61,6 +85,8 @@ docker compose \
 \getenv migration_password MIGRATION_DB_PASSWORD
 \getenv app_user APP_DB_USER
 \getenv app_password APP_DB_PASSWORD
+\getenv importer_user IMPORTER_DB_USER
+\getenv importer_password IMPORTER_DB_PASSWORD
 
 BEGIN;
 
@@ -133,6 +159,47 @@ ALTER DEFAULT PRIVILEGES
     FOR ROLE :"migration_user"
     IN SCHEMA public
     GRANT USAGE ON SEQUENCES TO :"app_user";
+
+-- Optional page import role: may only stage rows in temporary tables and
+-- read, add and update pages.
+\if :{?importer_user}
+
+SELECT format(
+    'CREATE ROLE %I LOGIN PASSWORD %L',
+    :'importer_user',
+    :'importer_password'
+)
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM pg_roles
+    WHERE rolname = :'importer_user'
+)
+\gexec
+
+ALTER ROLE :"importer_user"
+    NOSUPERUSER NOCREATEDB NOCREATEROLE
+    NOREPLICATION NOBYPASSRLS;
+
+GRANT CONNECT, TEMPORARY ON DATABASE :"db_name"
+    TO :"importer_user";
+
+GRANT USAGE ON SCHEMA public
+    TO :"importer_user";
+
+REVOKE ALL ON SCHEMA migration FROM :"importer_user";
+
+-- pages is created by a migration, so it is missing on a fresh database.
+SELECT to_regclass('public.pages') IS NULL AS pages_missing
+\gset
+
+\if :pages_missing
+\echo 'Note: public.pages does not exist yet. Run provisioning again after the migrations to grant the import role access to it.'
+\else
+GRANT SELECT, INSERT, UPDATE ON public.pages
+    TO :"importer_user";
+\endif
+
+\endif
 
 COMMIT;
 
