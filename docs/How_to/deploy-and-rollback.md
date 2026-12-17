@@ -177,7 +177,28 @@ migration has recreated the `pages` table.
 
 1. SSH into the VM with an account that has full sudo access (not
    `monkdeploy`).
-2. Add the role to `/etc/ascendingmonk/postgres.env`. Both values are
+2. Update the installed configuration loader. `deploy.sh` and the
+   PostgreSQL backup load `/opt/ascendingmonk-deploy/lib/postgres-env.sh`,
+   which rejects unknown keys. A copy older than the import role makes them
+   fail once `IMPORTER_DB_*` is in `postgres.env`, and deployments do not
+   update it. From a checkout of this repository on the VM, at a commit that
+   includes the import role, copy the loader while holding the deployment
+   lock:
+
+   ```bash
+   sudo flock -n /run/lock/ascendingmonk-deploy.lock \
+     cp scripts/lib/postgres-env.sh /opt/ascendingmonk-deploy/lib/postgres-env.sh
+   ```
+
+   `cp` keeps the installed file's owner and mode. Confirm that the installed
+   copy matches the checkout, and do not continue until it does:
+
+   ```bash
+   sudo cmp scripts/lib/postgres-env.sh /opt/ascendingmonk-deploy/lib/postgres-env.sh \
+     && echo "Loader matches the checkout"
+   ```
+
+3. Add the role to `/etc/ascendingmonk/postgres.env`. Both values are
    required, the name may contain letters, digits and `_`, and the password
    must be alphanumeric:
 
@@ -190,7 +211,7 @@ migration has recreated the `pages` table.
    IMPORTER_DB_PASSWORD=<alphanumeric password>
    ```
 
-3. From a checkout of this repository on the VM, run the provisioning script
+4. From the same checkout, run the provisioning script
    while holding the deployment lock, so that it cannot overlap a deployment,
    a rollback or an import:
 
@@ -202,7 +223,7 @@ migration has recreated the `pages` table.
 
    If `flock` exits without output, the lock is taken. Wait and try again.
 
-4. Check that the role can read and change `pages`. Use `POSTGRES_USER` and
+5. Check that the role can read and change `pages`. Use `POSTGRES_USER` and
    `POSTGRES_DB` from `postgres.env`:
 
    ```bash
@@ -224,4 +245,4 @@ not change the role's password. The import then fails to log in until the
 password is also changed in PostgreSQL.
 
 If an import fails with `permission denied for table pages` after a
-deployment, a migration has probably recreated the table. Repeat step 3.
+deployment, a migration has probably recreated the table. Repeat step 4.
