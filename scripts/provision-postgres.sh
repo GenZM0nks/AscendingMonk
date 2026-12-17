@@ -199,6 +199,45 @@ GRANT SELECT, INSERT, UPDATE ON public.pages
     TO :"importer_user";
 \endif
 
+-- An existing role is reused as it is. Reject it, rolling back this run,
+-- if it can do more than read, add and update pages, for example through
+-- a manual grant, a role membership or a table it owns.
+SELECT set_config('ascendingmonk.importer_user', :'importer_user', true)
+    AS importer_setting
+\gset
+
+DO $check$
+DECLARE
+    importer text := current_setting('ascendingmonk.importer_user');
+    excess text;
+BEGIN
+    SELECT string_agg(item, ', ' ORDER BY item) INTO excess
+    FROM (
+        SELECT format('member of %s', m.roleid::regrole) AS item
+        FROM pg_auth_members m
+        JOIN pg_roles r ON r.oid = m.member
+        WHERE r.rolname = importer
+
+        UNION ALL
+
+        SELECT format('%s on %s', p.priv, c.oid::regclass)
+        FROM pg_class c
+        CROSS JOIN unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE',
+                                'TRUNCATE', 'REFERENCES', 'TRIGGER',
+                                'MAINTAIN']) AS p(priv)
+        WHERE c.relnamespace = 'public'::regnamespace
+          AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+          AND has_table_privilege(importer, c.oid, p.priv)
+          AND NOT (c.relname = 'pages' AND p.priv IN ('SELECT', 'INSERT', 'UPDATE'))
+    ) AS found;
+
+    IF excess IS NOT NULL THEN
+        RAISE EXCEPTION 'Import role % has privileges beyond the documented set: %. Nothing was changed. Remove them manually, then run provisioning again.',
+                        quote_ident(importer), excess;
+    END IF;
+END
+$check$;
+
 \endif
 
 COMMIT;

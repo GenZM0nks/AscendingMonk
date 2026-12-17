@@ -136,7 +136,7 @@ The environment separates database administration, schema migration and applicat
 | `ascendingmonk_app` | Application queries and data manipulation |
 | `ascendingmonk_importer` | Optional: page imports from AscendingScraping |
 
-The import role exists only when `IMPORTER_DB_USER` and `IMPORTER_DB_PASSWORD` are set. It may create temporary tables and read, add and update `pages`, nothing else: no deletes, no other tables and no schema changes.
+The import role exists only when `IMPORTER_DB_USER` and `IMPORTER_DB_PASSWORD` are set. It may create temporary tables and read, add and update `pages`, nothing else: no deletes, no other tables and no schema changes. Provisioning fails, and changes nothing, if an existing import role can do more than this, for example through a manual grant, a role membership or a table it owns.
 
 ```mermaid
 flowchart LR

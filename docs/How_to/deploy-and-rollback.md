@@ -223,6 +223,11 @@ migration has recreated the `pages` table.
 
    If `flock` exits without output, the lock is taken. Wait and try again.
 
+   If the import role already exists and can do more than read, add and
+   update `pages`, the script stops with `has privileges beyond the
+   documented set` and lists the extra privileges. Nothing is changed.
+   Remove them manually, then run the step again.
+
 5. Check that the role can read and change `pages`. Use `POSTGRES_USER` and
    `POSTGRES_DB` from `postgres.env`:
 
