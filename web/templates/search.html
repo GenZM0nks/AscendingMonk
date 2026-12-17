@@ -3,10 +3,10 @@
 {{ end }}
 
 {{ define "body" }}
-<div>
-  <input id="search-input" placeholder="Search..." value="{{ .Query }}"/>
-  <button id="search-button" onclick="makeSearchRequest()">Search</button>
-</div>
+<form id="search-form" action="/" method="get">
+  <input id="search-input" name="q" placeholder="Search..." value="{{ .Query }}"/>
+  <button type="submit" id="search-button">Search</button>
+</form>
 
 <div id="results">
   {{range $result := .SearchResults}}
@@ -26,11 +26,10 @@
     // Focus the input field
     searchInput.focus();
 
-    // Search when the user presses Enter
-    searchInput.addEventListener('keypress', (event) => {
-        if (event.key === 'Enter') {
-          makeSearchRequest();
-        }
+    // Search on submit (button click or Enter), keeping other URL parameters such as language
+    document.getElementById("search-form").addEventListener('submit', (event) => {
+        event.preventDefault();
+        makeSearchRequest();
     });
   });
 

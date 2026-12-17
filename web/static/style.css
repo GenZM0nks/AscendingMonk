@@ -26,10 +26,6 @@ div.page div.footer {
     font-size: 12px;
 }
 
-div.page div.footer a {
-    color: #000;
-}
-
 
 ul.flashes {
     list-style: none;
@@ -56,16 +52,28 @@ div.error {
     font-size: 13px;
 }
 
-
-/* Custom Styles */
-nav {
+header.navigation {
     white-space: nowrap;
     text-align: center;
 }
 
-nav h1, nav a {
+header.navigation nav {
+    display: inline;
+}
+
+.site-title {
+    font-size: 2em;
+    font-weight: bold;
+    margin: 0.67em 0;
+}
+
+header.navigation .site-title, header.navigation a {
     display: inline-block;
     margin-right: 20px;
+}
+
+div.page div.footer a {
+    color: #000;
 }
 
 #nav-login, #nav-register, #nav-logout {
