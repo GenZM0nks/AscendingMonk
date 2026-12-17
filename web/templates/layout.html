@@ -8,22 +8,22 @@
 </head>
 <body>
   <div class="page">
-    <div class="navigation">
-      <nav>
-        <h1><a id="nav-logo" href="/">¿Who Knows?</a></h1>
-        {{if not .IsLoggedIn}}
-          <a id="nav-login" href="/login">Log in</a>
-          <a id="nav-register" href="/register">Register</a>
-        {{else}}
-          <a id="nav-logout" href="/api/logout">Log out</a>
-        {{end}}
+    <header class="navigation">
+      <p class="site-title"><a id="nav-logo" href="/">¿Who Knows?</a></p>
+      {{if not .IsLoggedIn}}
+        <a id="nav-login" href="/login">Log in</a>
+        <a id="nav-register" href="/register">Register</a>
+      {{else}}
+        <a id="nav-logout" href="/api/logout">Log out</a>
+      {{end}}
+      <nav aria-label="Main">
         <a id="nav-weather" href="/weather">Weather</a>
       </nav>
-    </div>
+    </header>
 
-    <div class="body">
+    <main class="body">
       {{ template "body" . }}
-    </div>
+    </main>
 
     <div class="footer">
       <span>¿Who Knows? &copy; 2009</span>
