@@ -123,6 +123,32 @@ load_postgres_env "$ENV_FILE" postgres
 
 pass "Optional GHCR configuration"
 
+# Optional page import role.
+write_valid_postgres_env
+
+cat >> "$ENV_FILE" <<'ENV'
+IMPORTER_DB_USER=ascendingmonk_importer
+IMPORTER_DB_PASSWORD=Importer123
+ENV
+
+load_postgres_env "$ENV_FILE" postgres
+
+[[ "$IMPORTER_DB_USER" == "ascendingmonk_importer" &&
+   "$IMPORTER_DB_PASSWORD" == "Importer123" ]] ||
+    fail "Import role"
+
+pass "Optional import role"
+
+write_valid_postgres_env
+echo 'IMPORTER_DB_USER=invalid-name' >> "$ENV_FILE"
+
+expect_rejection "Invalid import role name" postgres
+
+write_valid_postgres_env
+echo 'IMPORTER_DB_PASSWORD=invalid!' >> "$ENV_FILE"
+
+expect_rejection "Invalid import role password" postgres
+
 # File values override inherited values.
 write_valid_test_env
 
