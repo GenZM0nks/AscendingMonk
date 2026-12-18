@@ -42,13 +42,13 @@ The following are not covered by this agreement, and downtime caused by them doe
 
 96.0 % allows at most about 1 day, 4 hours and 48 minutes of unplanned downtime in a 30-day month. This is more easily stated as 57 minutes and 36 seconds per day.
 
-We will measure this by an external monitor sending `GET https://ascendingmonk.dk/` once a minute. A minute counts as down if the request fails or does not return HTTP `200` within 10 seconds.
+We will measure this by an external monitor sending `GET https://ascendingmonk.dk/` once a minute. A minute counts as down if the request fails or does not return HTTP `200` within 10 seconds. We will also use that on `GET https://ascendingmonk.dk/seqarch?q=fortran`.
 
 ```
 Availability (%) = (Total minutes in month − Downtime minutes − Excluded minutes) / (Total minutes in month − Excluded minutes) × 100
 ```
 
-We deliberately commit to 96.0 % and not more. The service runs on a single virtual machine without failover, and is operated by a small team of newbies. We would rather promise little and keep the promise.
+We deliberately commit to 96.0 %. The service runs on a single virtual machine without failover, and is operated by a small team of newbies. We would rather promise little and keep the promise.
 
 ### 2.2 Response time
 
