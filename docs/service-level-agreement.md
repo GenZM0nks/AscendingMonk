@@ -105,7 +105,7 @@ Report an incident: [genzmonks-email](mailto:genzmonks@example.com)
 
 ## 4. Security Measures
 
-- **Encryption in transit:** all traffic uses HTTPS with certificates from Let's Encrypt. Plain HTTP is redirected to HTTPS.
+- **Encryption in transit:** all public traffic uses HTTPS with certificates from Let's Encrypt. Plain HTTP is redirected to HTTPS.
 - **Passwords:** stored only as salted bcrypt hashes, never in plain text.
 - **Network protection:** the server is behind two firewalls, an Azure Network Security Group and `firewalld` on the host. Only the web ports (80 and 443) are open to the public. SSH access is restricted to the keys of the developers.
 - **Database isolation:** the database is reachable only from the application, on an internal Docker network. It is never exposed to the internet.
