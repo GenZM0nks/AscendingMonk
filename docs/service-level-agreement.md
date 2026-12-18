@@ -89,8 +89,8 @@ Report an incident: [genzmonks-email](mailto:genzmonks@example.com)
 |---|---|---|---|---|
 | 1 – Critical | The website is down, user data is exposed or at risk, or no user can log in | 8 support hours | Every 12 support hours | 3 business days |
 | 2 – High | A core feature (search, log in, registration) fails for many users, or performance is far below target | 12 support hours | Daily | 7 business days |
-| 3 – Medium | A feature fails in part, or a workaround exists | 1 business day | On change | 10 business days |
-| 4 – Low | Cosmetic problems, questions and feature requests | 3 business days | On change | Next planned release, or declined |
+| 3 – Medium | A feature fails in part, or a workaround exists | 24 support hours | On change | 10 business days |
+| 4 – Low | Cosmetic problems, questions and feature requests | 72 support hours | On change | Next planned release, or declined |
 
 "First response" means a person on the team has confirmed the report and begun investigating. "Resolution" means the service works again, either through a fix or a workaround. A permanent fix may follow later.
 
